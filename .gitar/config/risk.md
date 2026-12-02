@@ -50,6 +50,9 @@ An MR is **Medium** risk when it does any of the following and nothing in the Hi
 - Changes `.gitlab-ci.yml` or `.github/workflows/**`, including a removed, skipped or weakened
   check.
 - Changes the example project under `examples/**` outside its documentation.
+- Removes, skips (for example `@Disabled`, `assumeTrue`) or weakens a test or assertion under
+  `deepl-java/src/offlineTest/**`, `deepl-java/src/realApiTest/**` or
+  `deepl-java/src/testFixtures/**`.
 - Changes more than 15 files or 500 lines outside tests and documentation.
 
 ## 2. Auto-approval criteria
