@@ -22,8 +22,8 @@ An MR is **High** risk when it does any of the following:
   timeouts, redirects or proxy handling (`HttpClientWrapper.java`, `utils/BackoffTimer.java`,
   `ProxyUrl.java`), or the default values in `TranslatorOptions.java`,
   `DeepLClientOptions.java` and `DeepLAdminClientOptions.java`.
-- Adds or removes a runtime dependency in the main `dependencies` block of
-  `deepl-java/build.gradle.kts`.
+- Adds, removes or updates a runtime dependency in the main `dependencies` block of
+  `deepl-java/build.gradle.kts`. It changes what users of the published package install.
 - Changes the published package or how it is published: the Maven coordinates
   `com.deepl.api:deepl-java` (`group` in `deepl-java/build.gradle.kts`, the project name in
   `settings.gradle.kts`), the published artifacts (the `java` component, `sourcesJar`,
@@ -32,6 +32,11 @@ An MR is **High** risk when it does any of the following:
   `.github/workflows/release.yml`.
 - Adds an internal DeepL reference (an internal hostname, URL, project path or chat channel)
   to any file. The repository is published on public GitHub.
+- Changes `.auto-approve.yaml` or `renovate.json5`. They decide which merge requests
+  bots approve or merge without a review.
+- Cuts a release: it updates the version numbers in the files that `.bumpversion.toml` lists
+  (`README.md`, `deepl-java/build.gradle.kts`, `DeepLClient.java`) or `current_version` in
+  `.bumpversion.toml`, or moves the `[Unreleased]` section of `CHANGELOG.md`.
 
 ### Medium risk
 
@@ -39,9 +44,11 @@ An MR is **Medium** risk when it does any of the following and nothing in the Hi
 
 - Changes any other code under `deepl-java/src/main/java/**`, including new public API and
   response parsing in `parsing/**`.
-- Adds a test dependency or a Gradle plugin, or changes the build or test configuration in
-  `deepl-java/build.gradle.kts`, `settings.gradle.kts`, `gradle.properties` or `gradle/**`.
-- Changes `.gitlab-ci.yml` or `.github/workflows/**`.
+- Adds or updates a test dependency or a Gradle plugin, or changes the build or test
+  configuration in `deepl-java/build.gradle.kts`, `settings.gradle.kts`, `gradle.properties` or
+  `gradle/**`.
+- Changes `.gitlab-ci.yml` or `.github/workflows/**`, including a removed, skipped or weakened
+  check.
 - Changes the example project under `examples/**` outside its documentation.
 - Changes more than 15 files or 500 lines outside tests and documentation.
 
