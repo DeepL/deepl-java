@@ -58,13 +58,3 @@ An MR is **Medium** risk when it does any of the following and nothing in the Hi
 ## 2. Auto-approval criteria
 
 None beyond the central policy.
-
-## 3. Auto-apply criteria
-
-Gitar must **not** apply changes on its own when:
-
-- The change alters code, not only comments, under `deepl-java/src/main/java/**`.
-- The change touches `deepl-java/build.gradle.kts`, `settings.gradle.kts`, `.bumpversion.toml`,
-  `.releaserc.mjs` or `gradle/**`.
-- The change edits a released section of `CHANGELOG.md` (any section other than
-  `[Unreleased]`).
