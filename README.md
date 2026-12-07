@@ -27,7 +27,7 @@ and 25.
 
 ## Upgrading from 1.x
 
-To upgrade from version 1.x to 2.0.0, see [the upgrading guide](upgrading_to_v2.md).
+To upgrade from version 1.x to 2.0.1, see [the upgrading guide](upgrading_to_v2.md).
 
 ## Installation
 
@@ -36,7 +36,7 @@ To upgrade from version 1.x to 2.0.0, see [the upgrading guide](upgrading_to_v2.
 Add this dependency to your project's build file:
 
 ```
-implementation "com.deepl.api:deepl-java:2.0.0"
+implementation "com.deepl.api:deepl-java:2.0.1"
 ```
 
 ### Maven users
@@ -47,7 +47,7 @@ Add this dependency to your project's POM:
 <dependency>
   <groupId>com.deepl.api</groupId>
   <artifactId>deepl-java</artifactId>
-  <version>2.0.0</version>
+  <version>2.0.1</version>
 </dependency>
 ```
 

@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [2.0.1] - 2026-12-07
 ### Fixed
 - The package metadata and the README link to the DeepL GitHub organization,
   `github.com/DeepL`, instead of the former `github.com/DeepLcom`.
@@ -998,7 +1000,8 @@ Read Changed and Deprecated before upgrading; no public API is removed in this r
 ## [0.1.0] - 2022-09-08
 Initial version.
 
-[Unreleased]: https://github.com/DeepL/deepl-java/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/DeepL/deepl-java/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/DeepL/deepl-java/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/DeepL/deepl-java/compare/v1.18.0...v2.0.0
 [1.18.0]: https://github.com/DeepL/deepl-java/compare/v1.17.0...v1.18.0
 [1.17.0]: https://github.com/DeepL/deepl-java/compare/v1.16.0...v1.17.0
