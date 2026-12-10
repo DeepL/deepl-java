@@ -12,6 +12,7 @@ public class TextResult {
   private final long billedCharacters;
   private final @Nullable String modelTypeUsed;
   private final @Nullable String tagHandlingVersion;
+  private final @Nullable TextResultCustomizations customizations;
 
   /** Constructs a new instance. */
   public TextResult(
@@ -29,11 +30,23 @@ public class TextResult {
       long billedCharacters,
       @Nullable String modelTypeUsed,
       @Nullable String tagHandlingVersion) {
+    this(text, detectedSourceLanguage, billedCharacters, modelTypeUsed, tagHandlingVersion, null);
+  }
+
+  /** Constructs a new instance. */
+  public TextResult(
+      String text,
+      String detectedSourceLanguage,
+      long billedCharacters,
+      @Nullable String modelTypeUsed,
+      @Nullable String tagHandlingVersion,
+      @Nullable TextResultCustomizations customizations) {
     this.text = text;
     this.detectedSourceLanguage = LanguageCode.standardize(detectedSourceLanguage);
     this.billedCharacters = billedCharacters;
     this.modelTypeUsed = modelTypeUsed;
     this.tagHandlingVersion = tagHandlingVersion;
+    this.customizations = customizations;
   }
 
   /** The translated text. */
@@ -66,5 +79,14 @@ public class TextResult {
    */
   public @Nullable String getTagHandlingVersion() {
     return tagHandlingVersion;
+  }
+
+  /**
+   * The customizations applied to this text, or <code>null</code> if the response does not contain
+   * them. The API returns them for some requests that set {@link
+   * TextTranslationOptions#setCustomizations}.
+   */
+  public @Nullable TextResultCustomizations getCustomizations() {
+    return customizations;
   }
 }

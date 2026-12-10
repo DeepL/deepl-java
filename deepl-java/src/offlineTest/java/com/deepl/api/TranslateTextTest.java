@@ -8,7 +8,9 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -29,6 +31,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@SuppressWarnings("deprecation") // the flat text options stay tested until they are removed
 class TranslateTextTest {
   @RegisterExtension static OfflineServer wm = new OfflineServer();
 
@@ -864,5 +867,205 @@ class TranslateTextTest {
                     "de",
                     new TextTranslationOptions().setGlossaryIds("1", "2", "3", "4", "5", "6")));
     assertTrue(thrown.getMessage().contains("more than 5"));
+  }
+
+  static Stream<Arguments> customizationsWithAllFields() {
+    TranslationCustomizations ids =
+        new TranslationCustomizations()
+            .setGlossaryIds("g1", "g2")
+            .setStyleRule("s1")
+            .setCustomInstructions(Arrays.asList("Be brief", "Use du"))
+            .setTranslationMemories(
+                Arrays.asList(
+                    new TranslationMemoryCustomization("t1").setThreshold(80),
+                    new TranslationMemoryCustomization("t2")))
+            .setExampleDocumentIds(Arrays.asList("e1", "e2"))
+            .setOnNoMatch(OnNoMatch.SKIP);
+    TranslationCustomizations objects =
+        new TranslationCustomizations()
+            .setGlossaryIds(
+                new GlossaryInfo("g1", "n", true, "en", "de", new Date(), 1),
+                new MultilingualGlossaryInfo("g2", "n", new Date(), Collections.emptyList()))
+            .setStyleRule(new StyleRuleInfo("s1", "n", new Date(), new Date(), "de", 1, null, null))
+            .setCustomInstructions(Arrays.asList("Be brief", "Use du"))
+            .setTranslationMemories(
+                Arrays.asList(
+                    new TranslationMemoryCustomization(
+                            new TranslationMemoryInfo(
+                                "t1", "n", "en", Collections.singletonList("de"), 1))
+                        .setThreshold(80),
+                    new TranslationMemoryCustomization(
+                        new TranslationMemoryInfo(
+                            "t2", "n", "en", Collections.singletonList("de"), 1))))
+            .setExampleDocumentIds(Arrays.asList("e1", "e2"))
+            .setOnNoMatch(OnNoMatch.SKIP);
+    return Stream.of(Arguments.of("ids", ids), Arguments.of("objects", objects));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("customizationsWithAllFields")
+  void sendsEveryFieldOfCustomizations(String name, TranslationCustomizations customizations)
+      throws Exception {
+    expectBody(
+        JsonBody.of(
+            "target_lang",
+            "de",
+            "text",
+            JsonBody.list("Hello"),
+            "show_billed_characters",
+            true,
+            "customizations",
+            JsonBody.object(
+                "glossary_ids",
+                JsonBody.list("g1", "g2"),
+                "style_rule_id",
+                "s1",
+                "custom_instructions",
+                JsonBody.list("Be brief", "Use du"),
+                "translation_memories",
+                JsonBody.list(
+                    JsonBody.object("id", "t1", "threshold", 80), JsonBody.object("id", "t2")),
+                "example_document_ids",
+                JsonBody.list("e1", "e2"),
+                "on_no_match",
+                "skip")));
+    client.translateText(
+        "Hello", null, "de", new TextTranslationOptions().setCustomizations(customizations));
+  }
+
+  @Test
+  void sendsOnlyTheSetFieldsOfCustomizations() throws Exception {
+    expectBody(
+        JsonBody.of(
+            "target_lang",
+            "de",
+            "text",
+            JsonBody.list("Hello"),
+            "show_billed_characters",
+            true,
+            "customizations",
+            JsonBody.object("custom_instructions", JsonBody.list("Be brief"))));
+    client.translateText(
+        "Hello",
+        null,
+        "de",
+        new TextTranslationOptions()
+            .setCustomizations(
+                new TranslationCustomizations()
+                    .setCustomInstructions(Collections.singletonList("Be brief"))));
+  }
+
+  @Test
+  void sendsEmptyCustomizationsAsAnEmptyObject() throws Exception {
+    expectBody(
+        JsonBody.of(
+            "target_lang",
+            "de",
+            "text",
+            JsonBody.list("Hello"),
+            "show_billed_characters",
+            true,
+            "customizations",
+            JsonBody.object()));
+    client.translateText(
+        "Hello",
+        null,
+        "de",
+        new TextTranslationOptions().setCustomizations(new TranslationCustomizations()));
+  }
+
+  static Stream<Arguments> optionsConflictingWithCustomizations() {
+    return Stream.of(
+        Arguments.of("glossary", new TextTranslationOptions().setGlossary("g1")),
+        Arguments.of("glossaryIds", new TextTranslationOptions().setGlossaryIds("g1")),
+        Arguments.of("styleRule", new TextTranslationOptions().setStyleRule("s1")),
+        Arguments.of("styleProfile", new TextTranslationOptions().setStyleProfile("p1")),
+        Arguments.of("translationMemory", new TextTranslationOptions().setTranslationMemory("t1")),
+        Arguments.of(
+            "translationMemoryThreshold",
+            new TextTranslationOptions().setTranslationMemoryThreshold(80)),
+        Arguments.of(
+            "customInstructions",
+            new TextTranslationOptions().setCustomInstructions(Collections.singletonList("x"))));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("optionsConflictingWithCustomizations")
+  void throwsCustomizationsConflictNamingTheOptionSetWithCustomizations(
+      String name, TextTranslationOptions options) {
+    options.setCustomizations(new TranslationCustomizations());
+    CustomizationsConflictException thrown =
+        assertThrows(
+            CustomizationsConflictException.class,
+            () -> client.translateText("Hello", "en", "de", options));
+    assertInstanceOf(IllegalArgumentException.class, thrown);
+    assertEquals("customizations cannot be combined with " + name, thrown.getMessage());
+    assertTrue(wm.getAllServeEvents().isEmpty());
+  }
+
+  @Test
+  void parsesTheCustomizationsOfEachText() throws Exception {
+    wm.stubFor(
+        post("/v2/translate")
+            .willReturn(
+                okJson(
+                    "{\"translations\":[{\"detected_source_language\":\"EN\",\"text\":\"x\","
+                        + "\"billed_characters\":5,\"customizations\":{\"glossary_ids\":[\"g1\"],"
+                        + "\"skipped_translation_memories\":[{\"translation_memory_id\":\"t2\","
+                        + "\"reason\":\"language_pair_not_supported\"}],"
+                        + "\"translation_memory_search_capped\":true}},"
+                        + "{\"detected_source_language\":\"EN\",\"text\":\"y\","
+                        + "\"billed_characters\":3,\"customizations\":{\"glossary_ids\":[]}}]}")));
+    List<TextResult> results = client.translateText(Arrays.asList("a", "b"), null, "de");
+
+    TextResultCustomizations first = results.get(0).getCustomizations();
+    assertEquals(Collections.singletonList("g1"), first.getGlossaryIds());
+    assertEquals(1, first.getSkippedTranslationMemories().size());
+    SkippedTranslationMemory skipped = first.getSkippedTranslationMemories().get(0);
+    assertEquals("t2", skipped.getTranslationMemoryId());
+    assertEquals("language_pair_not_supported", skipped.getReason());
+    assertSame(Boolean.TRUE, first.getTranslationMemorySearchCapped());
+
+    TextResultCustomizations second = results.get(1).getCustomizations();
+    assertEquals(Collections.emptyList(), second.getGlossaryIds());
+    assertNull(second.getSkippedTranslationMemories());
+    assertNull(second.getTranslationMemorySearchCapped());
+  }
+
+  @Test
+  void parsesMissingCustomizationsFieldsAsNull() throws Exception {
+    wm.stubFor(
+        post("/v2/translate")
+            .willReturn(
+                okJson(
+                    "{\"translations\":[{\"detected_source_language\":\"EN\",\"text\":\"x\","
+                        + "\"billed_characters\":5},"
+                        + "{\"detected_source_language\":\"FR\",\"text\":\"y\","
+                        + "\"billed_characters\":3,\"customizations\":{}},"
+                        + "{\"detected_source_language\":\"DE\",\"text\":\"z\","
+                        + "\"billed_characters\":1,"
+                        + "\"customizations\":{\"skipped_translation_memories\":[{}]}}]}")));
+    List<TextResult> results = client.translateText(Arrays.asList("a", "b", "c"), null, "de");
+
+    assertNull(results.get(0).getCustomizations());
+
+    TextResultCustomizations empty = results.get(1).getCustomizations();
+    assertNull(empty.getGlossaryIds());
+    assertNull(empty.getSkippedTranslationMemories());
+    assertNull(empty.getTranslationMemorySearchCapped());
+
+    SkippedTranslationMemory skipped =
+        results.get(2).getCustomizations().getSkippedTranslationMemories().get(0);
+    assertNull(skipped.getTranslationMemoryId());
+    assertNull(skipped.getReason());
+
+    String[] texts = {"x", "y", "z"};
+    String[] languages = {"en", "fr", "de"};
+    long[] billed = {5, 3, 1};
+    for (int i = 0; i < 3; i++) {
+      assertEquals(texts[i], results.get(i).getText());
+      assertEquals(languages[i], results.get(i).getDetectedSourceLanguage());
+      assertEquals(billed[i], results.get(i).getBilledCharacters());
+    }
   }
 }

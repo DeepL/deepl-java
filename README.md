@@ -125,7 +125,21 @@ corresponding to your input text(s). `TextResult` has the following accessors:
   string such as `"quality_optimized"` (see `ModelType`), or `null`, and
 - `getTagHandlingVersion()` returns the tag handling version used, as a string
   such as `"v2"` (see `TagHandlingVersion`); it is `null` unless tag handling
-  was requested.
+  was requested, and
+- `getCustomizations()` returns the customizations applied to the text, as a
+  `TextResultCustomizations`, or `null` if the response does not contain them.
+  Each of its accessors returns `null` when the response omits the field:
+    - `getGlossaryIds()`: the IDs of the glossaries applied to the text; an
+      empty list if every glossary was skipped. Returned when the request sets
+      `onNoMatch` together with glossaries.
+    - `getSkippedTranslationMemories()`: the translation memories of the
+      request that were not used, each a `SkippedTranslationMemory` with
+      `getTranslationMemoryId()` and `getReason()` (a string such as
+      `"not_found"` or `"language_pair_not_supported"`).
+    - `getTranslationMemorySearchCapped()`: `true` if the translation memories
+      were too large to search in full.
+
+  The last two are returned for requests with several translation memories.
 
 ```java
 class Example {  // Continuing class Example from above
@@ -187,43 +201,60 @@ a `TextTranslationOptions`, with the following setters:
     - `Formality.More`: use formal, more polite language.
     - A string is also accepted and sent as given, for example `"prefer_less"`,
       for values not yet in `Formality`.
-- `setGlossary()`: specifies a glossary to use with translation, as a string
-  containing the glossary ID, or a `GlossaryInfo`/`MultilingualGlossaryInfo` 
-  object (this object is returned by glossary lookup functions, for example 
-  `listGlossaries()` or `listMultilingualGlossaries()`).
-- `setGlossaryIds()`: specifies multiple glossaries to use with translation
-  (up to 5), as a list or varargs of glossary ID strings, or as one or more
-  `IGlossary` objects (`GlossaryInfo`/`MultilingualGlossaryInfo`; for a list of
-  glossary objects, pass their IDs as a list of strings).
-  Glossaries are applied in the order provided (first match wins). This option
-  cannot be combined with `setGlossary()`. An empty entry, or a glossary object
-  without ID, throws `IllegalArgumentException`. A `null` entry throws
-  `NullPointerException`.
-- `setStyleRule()`: specifies a style rule to use with translation, as a string
-  containing the ID of the style rule, or a `StyleRuleInfo` object.
+- `setCustomizations()`: specifies the glossaries, style rule, custom
+  instructions, translation memories and example documents to use, as a
+  `TranslationCustomizations` with the following setters. Only the fields you
+  set are sent; an empty `TranslationCustomizations` is sent as an empty object.
+  Field limits are checked by the API, not by this library.
+    - `setGlossaryIds()`: glossaries to use (up to 5), as a list or varargs of
+      glossary ID strings, or as one or more `IGlossary` objects
+      (`GlossaryInfo`/`MultilingualGlossaryInfo`, as returned by
+      `listGlossaries()` or `listMultilingualGlossaries()`). Glossaries are
+      applied in the order provided (first match wins). An empty entry, or a
+      glossary object without ID, throws `IllegalArgumentException`; a `null`
+      entry throws `NullPointerException`.
+    - `setStyleRule()`: a style rule to use, as a style rule ID or a
+      `StyleRuleInfo` object.
+    - `setCustomInstructions()`: a list of instructions to customize the
+      translation behavior. Up to 10 custom instructions can be specified,
+      each with a maximum of 300 characters. Important: The target language
+      must be `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `zh` or any variants of
+      these languages. Note: Any request with custom instructions will use the
+      `quality_optimized` model type as the default. Requests combining custom
+      instructions and `model_type: latency_optimized` will be rejected.
+    - `setTranslationMemories()`: translation memories to use (up to 5), as a
+      list of `TranslationMemoryCustomization`, each created from a translation
+      memory ID or a `TranslationMemoryInfo` object. The API applies the best
+      match across all of them. `setThreshold()` on an entry sets the minimum
+      matching percentage, from 50 to 100; one threshold applies to all, so set
+      it on the first entry or the same value on every entry. We recommend a
+      minimum threshold of 75%.
+    - `setExampleDocumentIds()`: a list of example document IDs to use (up to
+      10), in the order they should be applied.
+    - `setOnNoMatch()`: what happens to a text when a glossary in
+      `setGlossaryIds()` has no dictionary for its language pair, as an
+      `OnNoMatch` or a string: `OnNoMatch.FAIL` (`"fail"`, the API default)
+      rejects the request, `OnNoMatch.SKIP` (`"skip"`) translates the text
+      without that glossary. It affects glossaries only.
+
+  Setting customizations together with `setStyleProfile()` or any of the
+  deprecated options below throws a `CustomizationsConflictException` (an
+  `IllegalArgumentException`) naming the option, before any request.
 - `setStyleProfile()`: specifies a style profile to use with translation, as a
   string containing the style profile ID, or a `StyleProfile` object. The profile's glossaries, style rules and translation
   memories are applied per text once the source language is known; a component
   that does not fit the language pair is left out. No source language is
-  required. Cannot be combined with the glossary, style rule, translation memory
-  or custom instruction options; the API rejects such a request.
-- `setTranslationMemory()`: specifies a translation memory to use with translation,
-  as a string containing the translation memory ID, or a `TranslationMemoryInfo`
-  object.
-    - `setTranslationMemoryThreshold()` is also available, accepting an integer
-      from 0 to 100 to control the minimum matching percentage for translation
-      memory matches. We recommend a minimum threshold of 75%.
+  required. Cannot be combined with customizations (see above) or the
+  deprecated glossary, style rule, translation memory or custom instruction
+  options; the API rejects such a request.
+- `setGlossary()`, `setGlossaryIds()`, `setStyleRule()`,
+  `setTranslationMemory()`, `setTranslationMemoryThreshold()` and
+  `setCustomInstructions()`: deprecated in favour of `setCustomizations()`. They
+  keep working until the next major version.
 - `setContext()`: specifies additional context to influence translations, that is not
   translated itself. Characters in the `context` parameter are not counted toward billing.
   See the [API documentation][api-docs-context-param] for more information and
   example usage.
-- `setCustomInstructions()`: an array of instructions to customize the translation behavior.
-  Up to 10 custom instructions can be specified, each with a maximum of 300 characters.
-  Important: The target language must be `de`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `zh`
-  or any variants of these languages.
-  Note: Any request with the custom instructions parameter enabled will use the
-  `quality_optimized` model type as the default. Requests combining custom instructions
-  and `model_type: latency_optimized` will be rejected.
 - `setModelType()`: specifies the type of translation model to use, as a
   `ModelType` or a string, options are:
   - `ModelType.QualityOptimized` (`'quality_optimized'`): use a translation model that
@@ -240,10 +271,11 @@ a `TextTranslationOptions`, with the following setters:
   to use, as a `TagHandlingVersion` (`TagHandlingVersion.V1`, `TagHandlingVersion.V2`)
   or a string (`"v1"`, `"v2"`).
 - Each of these setters given `null` leaves the option unset, the object
-  setters of `setGlossary()`, `setStyleRule()`, `setStyleProfile()` and
-  `setTranslationMemory()` included. A `null` entry of the list given to
-  `setCustomInstructions()`, `setSplittingTags()`, `setNonSplittingTags()` or
-  `setIgnoreTags()` throws a `NullPointerException` before any request.
+  setters of `setStyleProfile()` and `TranslationCustomizations.setStyleRule()`
+  included. A `null` entry of a list given to `setSplittingTags()`,
+  `setNonSplittingTags()`, `setIgnoreTags()` or to the list setters of
+  `TranslationCustomizations` throws a `NullPointerException` before any
+  request.
 
 The following options are only used if `setTagHandling()` is set to `'xml'`:
 
@@ -423,27 +455,27 @@ arguments, `translateDocument()` accepts an optional
 
 - `setFormality()`: same as
   in [Text translation options](#text-translation-options).
-- `setGlossary()`: same as
-  in [Text translation options](#text-translation-options), but requires a
-  source language. An empty ID, or an object without ID, throws
+- `setGlossary()`: specifies a glossary to use, as a glossary ID or a
+  `GlossaryInfo`/`MultilingualGlossaryInfo` object. Requires a source
+  language. An empty ID, or an object without ID, throws
   `IllegalArgumentException`, as in `setStyleRule()`, `setStyleProfile()` and
   `setTranslationMemory()`; `null` leaves the option unset.
-- `setGlossaryIds()`: same as
-  in [Text translation options](#text-translation-options). Specifies multiple
-  glossaries (up to 5) to use with document translation, as glossary IDs or
-  `IGlossary` objects. Requires a source language. An empty entry, or a
-  glossary object without ID, throws `IllegalArgumentException`.
-- `setStyleRule()`: same as
-  in [Text translation options](#text-translation-options), taking a style rule
-  ID or a `StyleRuleInfo` object.
+- `setGlossaryIds()`: specifies multiple glossaries (up to 5) to use with
+  document translation, as glossary IDs or `IGlossary` objects, applied in the
+  order provided (first match wins). Cannot be combined with `setGlossary()`.
+  Requires a source language. An empty entry, or a glossary object without ID,
+  throws `IllegalArgumentException`.
+- `setStyleRule()`: specifies a style rule to use, as a style rule ID or a
+  `StyleRuleInfo` object.
 - `setStyleProfile()`: same as
   in [Text translation options](#text-translation-options). An unknown style
   profile is not rejected at upload; the document status reports an error and
   a `DocumentTranslationException` is thrown with the message
   `Style profile not found.`
-- `setTranslationMemory()`/`setTranslationMemoryThreshold()`:
-  same as in [Text translation options](#text-translation-options), taking a
+- `setTranslationMemory()`: specifies a translation memory to use, as a
   translation memory ID or a `TranslationMemoryInfo` object.
+    - `setTranslationMemoryThreshold()` accepts an integer from 0 to 100 to
+      control the minimum matching percentage for translation memory matches.
 - `setFilename()`: the file name sent with the upload, for example
   `report.docx`; its extension determines the document type. Used in place of
   the input file's name and of the `fileName` argument of the stream overloads.
@@ -803,8 +835,8 @@ class Example {  // Continuing class Example from above
 
 #### Using a stored glossary
 
-You can use a stored glossary for text translation by setting the `glossary`
-argument to either the glossary ID or `MultilingualGlossaryInfo` object. The
+You can use a stored glossary for text translation by passing the glossary ID
+or `MultilingualGlossaryInfo` object to the `glossaryIds` of the customizations. The
 `source_lang` argument is optional: if it is `null`, DeepL detects the source
 language and uses the glossary's dictionary for the detected language pair:
 
@@ -815,7 +847,8 @@ class Example {  // Continuing class Example from above
                 client.getMultilingualGlossary("559192ed-8e23-...");
         String text = "The artist was awarded a prize.";
         TextTranslationOptions options =
-                new TextTranslationOptions().setGlossary(myGlossary);
+                new TextTranslationOptions().setCustomizations(
+                        new TranslationCustomizations().setGlossaryIds(myGlossary));
         TextResult resultWithGlossary =
                 client.translateText(text, "en", "de", options);
         System.out.println(resultWithGlossary.getText()); // "Der Maler wurde mit einem Gewinn ausgezeichnet."
@@ -1140,7 +1173,7 @@ class Example {  // Continuing class Example from above
 #### Using a stored style rule in translations
 
 You can use a stored style rule for text translation by setting the `styleRule`
-argument to either the style rule ID or `StyleRuleInfo` object:
+of the customizations to either the style rule ID or `StyleRuleInfo` object:
 
 ```java
 class Example {  // Continuing class Example from above
@@ -1150,7 +1183,8 @@ class Example {  // Continuing class Example from above
             "Hallo, Welt!",
             "de",
             "en-US",
-            new TextTranslationOptions().setStyleRule(styleId));
+            new TextTranslationOptions().setCustomizations(
+                new TranslationCustomizations().setStyleRule(styleId)));
         System.out.println(result.getText());
     }
 }
@@ -1544,16 +1578,18 @@ class Example {  // Continuing class Example from above
 
 #### Using a translation memory in translations
 
-You can use a translation memory for text translation by setting the translation
-memory options in `TextTranslationOptions`:
+You can use translation memories for text translation by setting the
+`translationMemories` of the customizations:
 
 ```java
 class Example {  // Continuing class Example from above
     public void usingTranslationMemoryExample() throws Exception {
         // Using the translation memory ID directly
         TextTranslationOptions options = new TextTranslationOptions()
-                .setTranslationMemory("tm-123abc")
-                .setTranslationMemoryThreshold(80);
+                .setCustomizations(new TranslationCustomizations()
+                        .setTranslationMemories(Arrays.asList(
+                                new TranslationMemoryCustomization("tm-123abc")
+                                        .setThreshold(80))));
         TextResult result = client.translateText(
             "Hello, world!", null, "de", options);
         System.out.println(result.getText());
@@ -1562,7 +1598,9 @@ class Example {  // Continuing class Example from above
         List<TranslationMemoryInfo> memories = client.listTranslationMemories();
         if (!memories.isEmpty()) {
             TextTranslationOptions optionsFromInfo = new TextTranslationOptions()
-                    .setTranslationMemory(memories.get(0));
+                    .setCustomizations(new TranslationCustomizations()
+                            .setTranslationMemories(Arrays.asList(
+                                    new TranslationMemoryCustomization(memories.get(0)))));
             TextResult resultFromInfo = client.translateText(
                 "Hello, world!", null, "de", optionsFromInfo);
             System.out.println(resultFromInfo.getText());

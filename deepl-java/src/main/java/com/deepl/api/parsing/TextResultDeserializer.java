@@ -3,9 +3,13 @@
 // license that can be found in the LICENSE file.
 package com.deepl.api.parsing;
 
+import com.deepl.api.SkippedTranslationMemory;
 import com.deepl.api.TextResult;
+import com.deepl.api.TextResultCustomizations;
 import com.google.gson.*;
 import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Utility class for deserializing text translation results returned by the DeepL API.
@@ -22,7 +26,44 @@ class TextResultDeserializer implements JsonDeserializer<TextResult> {
         jsonObject.get("detected_source_language").getAsString(),
         billedCharacters != null ? billedCharacters : 0L,
         Parser.getAsStringOrNull(jsonObject, "model_type_used"),
-        stringOrNull(jsonObject.get("tag_handling_version")));
+        stringOrNull(jsonObject.get("tag_handling_version")),
+        customizationsOrNull(present(jsonObject, "customizations")));
+  }
+
+  private static TextResultCustomizations customizationsOrNull(JsonElement element) {
+    if (element == null) {
+      return null;
+    }
+    JsonObject object = element.getAsJsonObject();
+    List<String> glossaryIds = null;
+    JsonElement glossaryIdsElement = present(object, "glossary_ids");
+    if (glossaryIdsElement != null) {
+      glossaryIds = new ArrayList<>();
+      for (JsonElement id : glossaryIdsElement.getAsJsonArray()) {
+        glossaryIds.add(id.isJsonNull() ? null : id.getAsString());
+      }
+    }
+    List<SkippedTranslationMemory> skipped = null;
+    JsonElement skippedElement = present(object, "skipped_translation_memories");
+    if (skippedElement != null) {
+      skipped = new ArrayList<>();
+      for (JsonElement entry : skippedElement.getAsJsonArray()) {
+        JsonObject entryObject = entry.getAsJsonObject();
+        skipped.add(
+            new SkippedTranslationMemory(
+                Parser.getAsStringOrNull(entryObject, "translation_memory_id"),
+                Parser.getAsStringOrNull(entryObject, "reason")));
+      }
+    }
+    JsonElement capped = present(object, "translation_memory_search_capped");
+    return new TextResultCustomizations(
+        glossaryIds, skipped, capped != null ? capped.getAsBoolean() : null);
+  }
+
+  /** The value of the given key, or null if it is missing or JSON null. */
+  private static JsonElement present(JsonObject object, String key) {
+    JsonElement element = object.get(key);
+    return element == null || element.isJsonNull() ? null : element;
   }
 
   /** Parses a new response field tolerantly: anything but a JSON string or number yields null. */

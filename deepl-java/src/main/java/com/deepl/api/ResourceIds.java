@@ -43,4 +43,20 @@ final class ResourceIds {
     }
     return new ArrayList<>(ids);
   }
+
+  /** The IDs of the given glossaries, each of which must have one. */
+  static List<String> ofGlossaries(IGlossary first, IGlossary[] more) {
+    Objects.requireNonNull(more, "glossaryIds");
+    List<String> ids = new ArrayList<>();
+    ids.add(ofGlossary(first));
+    for (IGlossary glossary : more) {
+      ids.add(ofGlossary(glossary));
+    }
+    return ids;
+  }
+
+  private static String ofGlossary(IGlossary glossary) {
+    Objects.requireNonNull(glossary, "glossaryIds");
+    return ofObject("glossary", glossary.getGlossaryId());
+  }
 }

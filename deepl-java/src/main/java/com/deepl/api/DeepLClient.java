@@ -943,11 +943,15 @@ public class DeepLClient {
    * @param options Options influencing translation.
    * @return Fields of the JSON request body.
    */
+  @SuppressWarnings("deprecation")
   private static Map<String, Object> createTextTranslationData(
       List<String> texts,
       @Nullable String sourceLang,
       String targetLang,
       @Nullable TextTranslationOptions options) {
+    if (options != null && options.getCustomizations() != null) {
+      checkNoCustomizationsConflict(options);
+    }
     String formality = null;
     if (options != null) {
       formality =
@@ -1035,8 +1039,74 @@ public class DeepLClient {
         params.put(
             "custom_instructions", toList("customInstructions", options.getCustomInstructions()));
       }
+      if (options.getCustomizations() != null) {
+        params.put("customizations", customizationsBody(options.getCustomizations()));
+      }
     }
     return params;
+  }
+
+  /** Throws if an option that customizations replaces, or a style profile, is set as well. */
+  @SuppressWarnings("deprecation")
+  private static void checkNoCustomizationsConflict(TextTranslationOptions options) {
+    String conflict = null;
+    if (options.getGlossaryId() != null) {
+      conflict = "glossary";
+    } else if (options.getGlossaryIds() != null) {
+      conflict = "glossaryIds";
+    } else if (options.getStyleId() != null) {
+      conflict = "styleRule";
+    } else if (options.getStyleProfileId() != null) {
+      conflict = "styleProfile";
+    } else if (options.getTranslationMemoryId() != null) {
+      conflict = "translationMemory";
+    } else if (options.getTranslationMemoryThreshold() != null) {
+      conflict = "translationMemoryThreshold";
+    } else if (options.getCustomInstructions() != null) {
+      conflict = "customInstructions";
+    }
+    if (conflict != null) {
+      throw new CustomizationsConflictException(
+          "customizations cannot be combined with " + conflict);
+    }
+  }
+
+  /** The customizations JSON object, with only the fields that are set. */
+  private static Map<String, Object> customizationsBody(TranslationCustomizations customizations) {
+    Map<String, Object> body = new LinkedHashMap<>();
+    if (customizations.getGlossaryIds() != null) {
+      body.put("glossary_ids", customizations.getGlossaryIds());
+    }
+    if (customizations.getStyleRule() != null) {
+      body.put("style_rule_id", customizations.getStyleRule());
+    }
+    if (customizations.getCustomInstructions() != null) {
+      body.put(
+          "custom_instructions",
+          toList("customInstructions", customizations.getCustomInstructions()));
+    }
+    if (customizations.getTranslationMemories() != null) {
+      List<Map<String, Object>> memories = new ArrayList<>();
+      for (TranslationMemoryCustomization memory : customizations.getTranslationMemories()) {
+        Objects.requireNonNull(memory, "translationMemories");
+        Map<String, Object> entry = new LinkedHashMap<>();
+        entry.put("id", memory.getTranslationMemoryId());
+        if (memory.getThreshold() != null) {
+          entry.put("threshold", memory.getThreshold());
+        }
+        memories.add(entry);
+      }
+      body.put("translation_memories", memories);
+    }
+    if (customizations.getExampleDocumentIds() != null) {
+      body.put(
+          "example_document_ids",
+          toList("exampleDocumentIds", customizations.getExampleDocumentIds()));
+    }
+    if (customizations.getOnNoMatch() != null) {
+      body.put("on_no_match", customizations.getOnNoMatch());
+    }
+    return body;
   }
 
   /**

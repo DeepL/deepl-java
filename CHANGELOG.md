@@ -5,6 +5,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Added
+- `TextTranslationOptions.setCustomizations()` sends the `customizations`
+  object of text translation: glossary IDs, a style rule, custom instructions,
+  several translation memories with a threshold, example document IDs and
+  `onNoMatch`, set on the new `TranslationCustomizations`
+  (with `TranslationMemoryCustomization` and the `OnNoMatch` enum). Only the
+  fields that are set are sent.
+- `TextResult.getCustomizations()` returns the per-text `customizations` of the
+  response as a `TextResultCustomizations`: the applied glossary IDs, the
+  skipped translation memories (`SkippedTranslationMemory`) and whether the
+  translation memory search was capped. Missing fields are `null`.
+- `translateText()` throws the new `CustomizationsConflictException`, an
+  `IllegalArgumentException`, before any request when customizations are set
+  together with a glossary, glossary IDs, a style rule, a style profile, a
+  translation memory, a translation memory threshold or custom instructions.
+
+### Deprecated
+- The `TextTranslationOptions` setters and getters of the glossary, glossary
+  IDs, style rule, translation memory, translation memory threshold and custom
+  instructions are deprecated; use `setCustomizations()` instead. They will be
+  removed in the next major version. `DocumentTranslationOptions` is unchanged.
 
 ## [2.0.1] - 2026-12-07
 ### Fixed

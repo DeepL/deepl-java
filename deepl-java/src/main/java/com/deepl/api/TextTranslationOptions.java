@@ -3,12 +3,10 @@
 // license that can be found in the LICENSE file.
 package com.deepl.api;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -18,7 +16,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>All properties have corresponding setters in fluent-style, so the following is possible:
  * <code>
  *      TextTranslationOptions options = new TextTranslationOptions()
- *          .setFormality(Formality.Less).setGlossary("f63c02c5-f056-..");
+ *          .setFormality(Formality.Less)
+ *          .setCustomizations(new TranslationCustomizations().setGlossaryIds("f63c02c5-f056-.."));
  * </code>
  */
 public class TextTranslationOptions extends BaseRequestOptions {
@@ -42,6 +41,7 @@ public class TextTranslationOptions extends BaseRequestOptions {
   private Iterable<String> nonSplittingTags;
   private Iterable<String> splittingTags;
   private Iterable<String> customInstructions;
+  private TranslationCustomizations customizations;
 
   /**
    * Sets whether translations should lean toward formal or informal language. This option is only
@@ -73,7 +73,10 @@ public class TextTranslationOptions extends BaseRequestOptions {
   /**
    * Sets the glossary to use with the translation. By default, this value is <code>null</code> and
    * no glossary is used. <code>null</code> leaves the option unset.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
    */
+  @Deprecated
   public TextTranslationOptions setGlossary(@Nullable IGlossary glossary) {
     return setGlossary(glossary == null ? null : glossary.getGlossaryId());
   }
@@ -81,7 +84,10 @@ public class TextTranslationOptions extends BaseRequestOptions {
   /**
    * Sets the glossary to use with the translation. By default, this value is <code>null</code> and
    * no glossary is used.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
    */
+  @Deprecated
   public TextTranslationOptions setGlossary(String glossaryId) {
     this.glossaryId = glossaryId;
     return this;
@@ -94,7 +100,9 @@ public class TextTranslationOptions extends BaseRequestOptions {
    *
    * @throws IllegalArgumentException If an entry is empty, or a glossary has no ID.
    * @throws NullPointerException If an entry is <code>null</code>.
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
    */
+  @Deprecated
   public TextTranslationOptions setGlossaryIds(List<String> glossaryIds) {
     this.glossaryIds = ResourceIds.list(glossaryIds);
     return this;
@@ -107,7 +115,9 @@ public class TextTranslationOptions extends BaseRequestOptions {
    *
    * @throws IllegalArgumentException If an entry is empty, or a glossary has no ID.
    * @throws NullPointerException If an entry is <code>null</code>.
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
    */
+  @Deprecated
   public TextTranslationOptions setGlossaryIds(String... glossaryIds) {
     this.glossaryIds = ResourceIds.list(glossaryIds == null ? null : Arrays.asList(glossaryIds));
     return this;
@@ -121,30 +131,22 @@ public class TextTranslationOptions extends BaseRequestOptions {
    *
    * @throws IllegalArgumentException If an entry is empty, or a glossary has no ID.
    * @throws NullPointerException If an entry or the array of further entries is <code>null</code>.
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
    */
+  @Deprecated
   public TextTranslationOptions setGlossaryIds(IGlossary first, IGlossary... more) {
-    Objects.requireNonNull(more, "glossaryIds");
     // The separate first parameter keeps the zero-argument call setGlossaryIds() on String...
-    IGlossary[] glossaries = new IGlossary[more.length + 1];
-    glossaries[0] = first;
-    System.arraycopy(more, 0, glossaries, 1, more.length);
-    this.glossaryIds = glossaryIdsOf(glossaries);
+    this.glossaryIds = ResourceIds.ofGlossaries(first, more);
     return this;
-  }
-
-  private static List<String> glossaryIdsOf(IGlossary[] glossaries) {
-    List<String> ids = new ArrayList<>();
-    for (IGlossary glossary : glossaries) {
-      Objects.requireNonNull(glossary, "glossaryIds");
-      ids.add(ResourceIds.ofObject("glossary", glossary.getGlossaryId()));
-    }
-    return ids;
   }
 
   /**
    * Sets the ID of a style rule to use with the translation. By default, this value is <code>
    * null</code> and no style rule is used.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
    */
+  @Deprecated
   public TextTranslationOptions setStyleRule(String styleRuleId) {
     this.styleId = styleRuleId;
     return this;
@@ -153,7 +155,10 @@ public class TextTranslationOptions extends BaseRequestOptions {
   /**
    * Sets the style rule to use with the translation. By default, this value is <code>null</code>
    * and no style rule is used. <code>null</code> leaves the option unset.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
    */
+  @Deprecated
   public TextTranslationOptions setStyleRule(@Nullable StyleRuleInfo styleRule) {
     return setStyleRule(styleRule == null ? null : styleRule.getStyleId());
   }
@@ -182,7 +187,10 @@ public class TextTranslationOptions extends BaseRequestOptions {
   /**
    * Sets the ID of a translation memory to use with the translation. By default, this value is
    * <code>null</code> and no translation memory is used.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
    */
+  @Deprecated
   public TextTranslationOptions setTranslationMemory(String translationMemoryId) {
     this.translationMemoryId = translationMemoryId;
     return this;
@@ -191,7 +199,10 @@ public class TextTranslationOptions extends BaseRequestOptions {
   /**
    * Sets the translation memory to use with the translation. By default, this value is <code>null
    * </code> and no translation memory is used. <code>null</code> leaves the option unset.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
    */
+  @Deprecated
   public TextTranslationOptions setTranslationMemory(
       @Nullable TranslationMemoryInfo translationMemory) {
     return setTranslationMemory(
@@ -202,7 +213,10 @@ public class TextTranslationOptions extends BaseRequestOptions {
    * Sets the threshold for translation memory matches. By default, this value is <code>null</code>
    * and the API default threshold is used. Note: a translation memory must also be set via {@link
    * #setTranslationMemory}, otherwise an error will be thrown at translation time.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
    */
+  @Deprecated
   public TextTranslationOptions setTranslationMemoryThreshold(Integer translationMemoryThreshold) {
     if (translationMemoryThreshold != null
         && (translationMemoryThreshold < 0 || translationMemoryThreshold > 100)) {
@@ -398,10 +412,34 @@ public class TextTranslationOptions extends BaseRequestOptions {
    * Sets custom instructions to influence translations. By default, this value is <code>null</code>
    * and no custom instructions are used. A <code>null</code> entry throws a {@link
    * NullPointerException} when the request is built, before it is sent.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
    */
+  @Deprecated
   public TextTranslationOptions setCustomInstructions(Iterable<String> customInstructions) {
     this.customInstructions = customInstructions;
     return this;
+  }
+
+  /**
+   * Sets the customizations of the translation: glossaries, a style rule, custom instructions,
+   * translation memories and example documents. By default, this value is <code>null</code> and no
+   * customizations are sent. They replace the deprecated glossary, glossary IDs, style rule,
+   * translation memory, translation memory threshold and custom instructions options; setting
+   * customizations together with any of these or with a style profile throws a {@link
+   * CustomizationsConflictException} when translating, before any request.
+   *
+   * @see TranslationCustomizations
+   */
+  public TextTranslationOptions setCustomizations(
+      @Nullable TranslationCustomizations customizations) {
+    this.customizations = customizations;
+    return this;
+  }
+
+  /** Gets the current customizations. */
+  public @Nullable TranslationCustomizations getCustomizations() {
+    return customizations;
   }
 
   /** Gets the current formality setting. */
@@ -419,17 +457,32 @@ public class TextTranslationOptions extends BaseRequestOptions {
     return sentenceSplittingModeString;
   }
 
-  /** Gets the current glossary ID. */
+  /**
+   * Gets the current glossary ID.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
+   */
+  @Deprecated
   public String getGlossaryId() {
     return glossaryId;
   }
 
-  /** Gets the current list of glossary IDs. */
+  /**
+   * Gets the current list of glossary IDs.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
+   */
+  @Deprecated
   public List<String> getGlossaryIds() {
     return glossaryIds;
   }
 
-  /** Gets the current style rule ID. */
+  /**
+   * Gets the current style rule ID.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
+   */
+  @Deprecated
   public String getStyleId() {
     return styleId;
   }
@@ -439,12 +492,22 @@ public class TextTranslationOptions extends BaseRequestOptions {
     return styleProfileId;
   }
 
-  /** Gets the current translation memory ID. */
+  /**
+   * Gets the current translation memory ID.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
+   */
+  @Deprecated
   public String getTranslationMemoryId() {
     return translationMemoryId;
   }
 
-  /** Gets the current translation memory threshold. */
+  /**
+   * Gets the current translation memory threshold.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
+   */
+  @Deprecated
   public Integer getTranslationMemoryThreshold() {
     return translationMemoryThreshold;
   }
@@ -499,7 +562,12 @@ public class TextTranslationOptions extends BaseRequestOptions {
     return splittingTags;
   }
 
-  /** Gets the current custom instructions list. */
+  /**
+   * Gets the current custom instructions list.
+   *
+   * @deprecated Use {@link #setCustomizations(TranslationCustomizations)} instead.
+   */
+  @Deprecated
   public Iterable<String> getCustomInstructions() {
     return customInstructions;
   }
