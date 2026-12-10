@@ -999,7 +999,7 @@ class TranslateTextTest {
             CustomizationsConflictException.class,
             () -> client.translateText("Hello", "en", "de", options));
     assertInstanceOf(IllegalArgumentException.class, thrown);
-    assertEquals("customizations cannot be combined with " + name, thrown.getMessage());
+    assertEquals("Specify either " + name + " or customizations, not both.", thrown.getMessage());
     assertTrue(wm.getAllServeEvents().isEmpty());
   }
 

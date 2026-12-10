@@ -1067,7 +1067,7 @@ public class DeepLClient {
     }
     if (conflict != null) {
       throw new CustomizationsConflictException(
-          "customizations cannot be combined with " + conflict);
+          "Specify either " + conflict + " or customizations, not both.");
     }
   }
 
