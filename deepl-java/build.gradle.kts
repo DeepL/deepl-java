@@ -40,7 +40,7 @@ dependencies {
 }
 
 
-jacoco { toolVersion = "0.8.14" }
+jacoco { toolVersion = "0.8.16" }
 
 // offlineTest needs no key and no network; realApiTest needs DEEPL_AUTH_KEY and DEEPL_ADMIN_KEY.
 testing {
