@@ -363,6 +363,89 @@ class TranslateTextTest {
         "Hello", null, "de", new TextTranslationOptions().setTranslationMemory(memory));
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void sendsShowTranslationMemoryMatches(boolean show) throws Exception {
+    expectBody(
+        JsonBody.of(
+            "target_lang",
+            "de",
+            "text",
+            JsonBody.list("Hello"),
+            "show_billed_characters",
+            true,
+            "translation_memory_id",
+            "tm1",
+            "show_translation_memory_matches",
+            show));
+    client.translateText(
+        "Hello",
+        null,
+        "de",
+        new TextTranslationOptions()
+            .setTranslationMemory("tm1")
+            .setShowTranslationMemoryMatches(show));
+  }
+
+  @Test
+  void omitsShowTranslationMemoryMatchesWhenUnset() throws Exception {
+    TextTranslationOptions options =
+        new TextTranslationOptions()
+            .setShowTranslationMemoryMatches(true)
+            .setShowTranslationMemoryMatches(null);
+    expectBody(
+        JsonBody.of(
+            "target_lang", "de", "text", JsonBody.list("Hello"), "show_billed_characters", true));
+    client.translateText("Hello", null, "de", options);
+  }
+
+  @Test
+  void sendsShowTranslationMemoryMatchesWithCustomizations() throws Exception {
+    expectBody(
+        JsonBody.of(
+            "target_lang",
+            "de",
+            "text",
+            JsonBody.list("Hello"),
+            "show_billed_characters",
+            true,
+            "show_translation_memory_matches",
+            true,
+            "customizations",
+            JsonBody.object("translation_memories", JsonBody.list(JsonBody.object("id", "t1")))));
+    client.translateText(
+        "Hello",
+        null,
+        "de",
+        new TextTranslationOptions()
+            .setShowTranslationMemoryMatches(true)
+            .setCustomizations(
+                new TranslationCustomizations()
+                    .setTranslationMemories(
+                        Collections.singletonList(new TranslationMemoryCustomization("t1")))));
+  }
+
+  @Test
+  void sendsShowTranslationMemoryMatchesWithAStyleProfile() throws Exception {
+    expectBody(
+        JsonBody.of(
+            "target_lang",
+            "de",
+            "text",
+            JsonBody.list("Hello"),
+            "show_billed_characters",
+            true,
+            "style_profile_id",
+            "sp1",
+            "show_translation_memory_matches",
+            true));
+    client.translateText(
+        "Hello",
+        null,
+        "de",
+        new TextTranslationOptions().setStyleProfile("sp1").setShowTranslationMemoryMatches(true));
+  }
+
   @Test
   void sendsEachCustomInstruction() throws Exception {
     expectBody(
@@ -1055,6 +1138,7 @@ class TranslateTextTest {
     assertNull(empty.getGlossaryIds());
     assertNull(empty.getSkippedTranslationMemories());
     assertNull(empty.getTranslationMemorySearchCapped());
+    assertNull(empty.getTranslationMemoryMatches());
 
     SkippedTranslationMemory skipped =
         results.get(2).getCustomizations().getSkippedTranslationMemories().get(0);
@@ -1069,5 +1153,44 @@ class TranslateTextTest {
       assertEquals(languages[i], results.get(i).getDetectedSourceLanguage());
       assertEquals(billed[i], results.get(i).getBilledCharacters());
     }
+  }
+
+  @Test
+  void parsesTranslationMemoryMatches() throws Exception {
+    wm.stubFor(
+        post("/v2/translate")
+            .willReturn(
+                okJson(
+                    "{\"translations\":[{\"detected_source_language\":\"EN\",\"text\":\"x\","
+                        + "\"billed_characters\":5,\"customizations\":{"
+                        + "\"translation_memory_matches\":[{\"translation_memory_id\":\"t1\","
+                        + "\"segment_id\":\"s1\",\"match_score\":87.5,\"unknown\":1,"
+                        + "\"text_ranges\":[{\"start\":0,\"end\":5},{\"start\":7,\"end\":12}]},"
+                        + "{\"translation_memory_id\":\"t2\",\"segment_id\":\"s2\","
+                        + "\"match_score\":100}]}},"
+                        + "{\"detected_source_language\":\"EN\",\"text\":\"y\","
+                        + "\"billed_characters\":3,"
+                        + "\"customizations\":{\"translation_memory_matches\":[]}}]}")));
+    List<TextResult> results = client.translateText(Arrays.asList("a", "b"), null, "de");
+
+    List<TranslationMemoryMatch> matches =
+        results.get(0).getCustomizations().getTranslationMemoryMatches();
+    assertEquals(2, matches.size());
+    TranslationMemoryMatch full = matches.get(0);
+    assertEquals("t1", full.getTranslationMemoryId());
+    assertEquals("s1", full.getSegmentId());
+    assertEquals(Double.valueOf(87.5), full.getMatchScore());
+    assertEquals(2, full.getTextRanges().size());
+    assertEquals(0, full.getTextRanges().get(0).getStart());
+    assertEquals(5, full.getTextRanges().get(0).getEnd());
+    assertEquals(7, full.getTextRanges().get(1).getStart());
+    assertEquals(12, full.getTextRanges().get(1).getEnd());
+    TranslationMemoryMatch withoutRanges = matches.get(1);
+    assertEquals("t2", withoutRanges.getTranslationMemoryId());
+    assertEquals(Double.valueOf(100), withoutRanges.getMatchScore());
+    assertNull(withoutRanges.getTextRanges());
+
+    assertEquals(
+        Collections.emptyList(), results.get(1).getCustomizations().getTranslationMemoryMatches());
   }
 }

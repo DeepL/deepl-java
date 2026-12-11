@@ -4,8 +4,10 @@
 package com.deepl.api.parsing;
 
 import com.deepl.api.SkippedTranslationMemory;
+import com.deepl.api.TextRange;
 import com.deepl.api.TextResult;
 import com.deepl.api.TextResultCustomizations;
+import com.deepl.api.TranslationMemoryMatch;
 import com.google.gson.*;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -56,8 +58,35 @@ class TextResultDeserializer implements JsonDeserializer<TextResult> {
       }
     }
     JsonElement capped = present(object, "translation_memory_search_capped");
+    List<TranslationMemoryMatch> matches = null;
+    JsonElement matchesElement = present(object, "translation_memory_matches");
+    if (matchesElement != null) {
+      matches = new ArrayList<>();
+      for (JsonElement entry : matchesElement.getAsJsonArray()) {
+        matches.add(translationMemoryMatch(entry.getAsJsonObject()));
+      }
+    }
     return new TextResultCustomizations(
-        glossaryIds, skipped, capped != null ? capped.getAsBoolean() : null);
+        glossaryIds, skipped, capped != null ? capped.getAsBoolean() : null, matches);
+  }
+
+  private static TranslationMemoryMatch translationMemoryMatch(JsonObject object) {
+    JsonElement score = present(object, "match_score");
+    List<TextRange> textRanges = null;
+    JsonElement rangesElement = present(object, "text_ranges");
+    if (rangesElement != null) {
+      textRanges = new ArrayList<>();
+      for (JsonElement range : rangesElement.getAsJsonArray()) {
+        JsonObject rangeObject = range.getAsJsonObject();
+        textRanges.add(
+            new TextRange(rangeObject.get("start").getAsInt(), rangeObject.get("end").getAsInt()));
+      }
+    }
+    return new TranslationMemoryMatch(
+        Parser.getAsStringOrNull(object, "translation_memory_id"),
+        Parser.getAsStringOrNull(object, "segment_id"),
+        score != null ? score.getAsDouble() : null,
+        textRanges);
   }
 
   /** The value of the given key, or null if it is missing or JSON null. */

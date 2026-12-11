@@ -84,7 +84,8 @@ public class TextResult {
   /**
    * The customizations applied to this text, or <code>null</code> if the response does not contain
    * them. The API returns them for some requests that set {@link
-   * TextTranslationOptions#setCustomizations}.
+   * TextTranslationOptions#setCustomizations}, and for requests that set {@link
+   * TextTranslationOptions#setShowTranslationMemoryMatches(Boolean)} to <code>true</code>.
    */
   public @Nullable TextResultCustomizations getCustomizations() {
     return customizations;

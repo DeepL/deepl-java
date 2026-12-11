@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- `TextTranslationOptions.setShowTranslationMemoryMatches()` sends
+  `show_translation_memory_matches`, and
+  `TextResultCustomizations.getTranslationMemoryMatches()` returns the
+  translation memory segments integrated into each translated text, as
+  `TranslationMemoryMatch` objects with their `TextRange`s (offsets in Unicode
+  code points).
 - `DeepLAdminClient.getLanguagePairUsageAnalytics()` retrieves usage statistics
   per source and target language pair, optionally split by API key and
   aggregated by day, as a `LanguagePairUsageReport` of `LanguagePairUsage`

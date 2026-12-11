@@ -1042,6 +1042,9 @@ public class DeepLClient {
         }
         params.put("translation_memory_threshold", options.getTranslationMemoryThreshold());
       }
+      if (options.getShowTranslationMemoryMatches() != null) {
+        params.put("show_translation_memory_matches", options.getShowTranslationMemoryMatches());
+      }
       if (options.getCustomInstructions() != null) {
         params.put(
             "custom_instructions", toList("customInstructions", options.getCustomInstructions()));

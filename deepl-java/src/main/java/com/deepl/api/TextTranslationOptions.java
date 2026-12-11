@@ -29,6 +29,7 @@ public class TextTranslationOptions extends BaseRequestOptions {
   private String styleProfileId;
   private String translationMemoryId;
   private Integer translationMemoryThreshold;
+  private Boolean showTranslationMemoryMatches;
   private SentenceSplittingMode sentenceSplittingMode;
   private String sentenceSplittingModeString;
   private boolean preserveFormatting = false;
@@ -223,6 +224,24 @@ public class TextTranslationOptions extends BaseRequestOptions {
       throw new IllegalArgumentException("translationMemoryThreshold must be between 0 and 100");
     }
     this.translationMemoryThreshold = translationMemoryThreshold;
+    return this;
+  }
+
+  /**
+   * Sets whether each translated text should list the translation memory segments that were
+   * integrated into it, see {@link TextResultCustomizations#getTranslationMemoryMatches()}. By
+   * default, this value is <code>null</code>, the option is not sent and the API default (<code>
+   * false</code>) applies. The request must use a translation memory, set with {@link
+   * #setCustomizations(TranslationCustomizations)}, the deprecated {@link
+   * #setTranslationMemory(String)} or linked through a style profile; without one the API rejects
+   * the request. Setting this option increases response time.
+   *
+   * @param showTranslationMemoryMatches <code>true</code> to return the matches, <code>false
+   *     </code> to send <code>false</code>, or <code>null</code> to leave the option unset.
+   */
+  public TextTranslationOptions setShowTranslationMemoryMatches(
+      @Nullable Boolean showTranslationMemoryMatches) {
+    this.showTranslationMemoryMatches = showTranslationMemoryMatches;
     return this;
   }
 
@@ -510,6 +529,11 @@ public class TextTranslationOptions extends BaseRequestOptions {
   @Deprecated
   public Integer getTranslationMemoryThreshold() {
     return translationMemoryThreshold;
+  }
+
+  /** Gets the current show translation memory matches setting. */
+  public @Nullable Boolean getShowTranslationMemoryMatches() {
+    return showTranslationMemoryMatches;
   }
 
   /** Gets the current sentence splitting mode. */

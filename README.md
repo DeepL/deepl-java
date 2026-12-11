@@ -135,11 +135,21 @@ corresponding to your input text(s). `TextResult` has the following accessors:
     - `getSkippedTranslationMemories()`: the translation memories of the
       request that were not used, each a `SkippedTranslationMemory` with
       `getTranslationMemoryId()` and `getReason()` (a string such as
-      `"not_found"` or `"language_pair_not_supported"`).
+      `"not_found"` or `"language_pair_not_supported"`). Returned for requests
+      with several translation memories.
     - `getTranslationMemorySearchCapped()`: `true` if the translation memories
-      were too large to search in full.
-
-  The last two are returned for requests with several translation memories.
+      were too large to search in full. Returned for requests with several
+      translation memories.
+    - `getTranslationMemoryMatches()`: the translation memory segments
+      integrated into the translated text, each a `TranslationMemoryMatch` with
+      `getTranslationMemoryId()`, `getSegmentId()`, `getMatchScore()` (a
+      `Double` up to 100; 100 means identical) and `getTextRanges()`. The text
+      ranges are `TextRange`s with `getStart()` and `getEnd()`: half-open
+      ranges of Unicode code points (not Java `String` indices) in the
+      translated text, passed through unchanged; they are `null` when tag
+      handling is set. Returned when the request sets
+      `setShowTranslationMemoryMatches(true)`; an empty list means nothing from
+      the translation memories reached the translated text.
 
 ```java
 class Example {  // Continuing class Example from above
@@ -254,6 +264,13 @@ a `TextTranslationOptions`, with the following setters:
   `setTranslationMemory()`, `setTranslationMemoryThreshold()` and
   `setCustomInstructions()`: deprecated in favour of `setCustomizations()`. They
   keep working until the next major version.
+- `setShowTranslationMemoryMatches()`: `true` to return, for each text, the
+  translation memory segments integrated into the translation (see
+  `getTranslationMemoryMatches()` above). The request must use a translation
+  memory, from the customizations, a style profile or the deprecated
+  `setTranslationMemory()`; otherwise the API rejects it. Can be combined with
+  customizations and with a style profile. `null` (the default) leaves the
+  option unset. Setting it increases response time.
 - `setContext()`: specifies additional context to influence translations, that is not
   translated itself. Characters in the `context` parameter are not counted toward billing.
   See the [API documentation][api-docs-context-param] for more information and
