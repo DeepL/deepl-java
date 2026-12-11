@@ -1,9 +1,36 @@
-// Renovate configuration for the GitLab repository where this library is
-// developed. Dependency updates do not run on the GitHub mirror, so users of
-// the library can ignore this file.
+// Renovate configuration for developing this library on GitLab. It does not
+// run on the GitHub mirror; library users can ignore it.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: [
     "local>deepl-org/deepl/backend/oss-client-libs/ci-libs-for-client-libraries:renovate-client-libraries.json5",
+  ],
+  packageRules: [
+    {
+      description: "Build and test-suite tools are not in the published POM, so their updates release nothing",
+      matchPackageNames: [
+        "org.jacoco:jacoco",
+        "com.github.tomakehurst:wiremock-jre8",
+        "io.github.littleproxy:littleproxy",
+      ],
+      semanticCommitType: "chore",
+    },
+    {
+      description: "Gradle test suites have no test dependency type, so the test-only tools are scoped by name",
+      matchPackageNames: [
+        "org.jacoco:jacoco",
+        "com.github.tomakehurst:wiremock-jre8",
+        "io.github.littleproxy:littleproxy",
+      ],
+      matchUpdateTypes: ["minor", "patch"],
+      automerge: true,
+      autoApprove: true,
+      addLabels: ["automerge"],
+    },
+    {
+      description: "WireMock 2.x is the last line that runs on Java 8",
+      matchPackageNames: ["com.github.tomakehurst:wiremock-jre8"],
+      allowedVersions: "<3",
+    },
   ],
 }
