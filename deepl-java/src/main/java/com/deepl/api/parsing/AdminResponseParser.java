@@ -103,15 +103,52 @@ class AdminResponseParser {
               parseCustomTagBreakdown(entry.get("breakdown")),
               utcDay(entry, "usage_date")));
     }
-    Long nextPage = longOrNull(report, "next_page");
     return new CustomTagUsageReport(
         stringOrNull(report, "aggregate_by"),
         utcDay(report, "start_date"),
         utcDay(report, "end_date"),
-        nextPage != null && nextPage >= Integer.MIN_VALUE && nextPage <= Integer.MAX_VALUE
-            ? Integer.valueOf((int) (long) nextPage)
-            : null,
+        intOrNull(report, "next_page"),
         usage);
+  }
+
+  LanguagePairUsageReport parseLanguagePairUsageReport(JsonElement json) {
+    JsonObject report =
+        asObject(
+            requireObject(json, "Language pair usage report").get("language_pair_usage_report"));
+    List<String> groupBy = new ArrayList<>();
+    JsonElement groupByElement = report.get("group_by");
+    if (groupByElement != null && groupByElement.isJsonArray()) {
+      for (JsonElement item : groupByElement.getAsJsonArray()) {
+        if (item.isJsonPrimitive() && item.getAsJsonPrimitive().isString()) {
+          groupBy.add(item.getAsString());
+        }
+      }
+    }
+    List<LanguagePairUsage> usages = new ArrayList<>();
+    for (JsonObject entry : objects(report.get("language_pair_usages"))) {
+      usages.add(
+          new LanguagePairUsage(
+              string(entry, "source_language"),
+              string(entry, "target_language"),
+              stringOrNull(entry, "api_key"),
+              stringOrNull(entry, "api_key_label"),
+              utcDay(entry, "usage_date"),
+              parseBreakdown(entry.get("usage"))));
+    }
+    return new LanguagePairUsageReport(
+        groupBy,
+        stringOrNull(report, "aggregate_by"),
+        utcDay(report, "start_date"),
+        utcDay(report, "end_date"),
+        intOrNull(report, "next_page"),
+        usages);
+  }
+
+  private static @Nullable Integer intOrNull(JsonObject object, String name) {
+    Long value = longOrNull(object, name);
+    return value != null && value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE
+        ? Integer.valueOf((int) (long) value)
+        : null;
   }
 
   private List<KeyUsage> parseKeyUsages(@Nullable JsonElement json) {

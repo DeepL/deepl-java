@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- `DeepLAdminClient.getLanguagePairUsageAnalytics()` retrieves usage statistics
+  per source and target language pair, optionally split by API key and
+  aggregated by day, as a `LanguagePairUsageReport` of `LanguagePairUsage`
+  entries. Grouping uses the new `LanguagePairUsageGroupBy` enum.
 - Example documents: `DeepLClient.listExampleDocuments()`,
   `getExampleDocument()`, `deleteExampleDocument()`,
   `createExampleDocumentImport()`, `uploadExampleDocumentFile()`,

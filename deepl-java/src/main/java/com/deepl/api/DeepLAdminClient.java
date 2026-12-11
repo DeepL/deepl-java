@@ -405,6 +405,225 @@ public class DeepLAdminClient {
   }
 
   /**
+   * Retrieves usage statistics per source and target language pair within the given date range.
+   * Dates are UTC calendar days and both the start and the end day are included. The API requires
+   * the start date to be no later than the current UTC day and at most 63 days in the past; data is
+   * available up to the previous UTC day. Results are paginated; pass the {@link
+   * LanguagePairUsageReport#getNextPage()} value of a report as <code>page</code> to retrieve the
+   * following page. Accounts without language pair-level data get a report without usage entries.
+   *
+   * <p>Dates can also be passed as <code>YYYY-MM-DD</code> strings, or as {@link Date} or {@link
+   * Instant} values, of which the UTC day is sent: 2026-10-20T00:00+02:00 is the UTC day
+   * 2026-10-19.
+   *
+   * @param startDate Start date of the report, a UTC day.
+   * @param endDate End date of the report, a UTC day.
+   * @param groupBy Split the usage by API key, or <code>null</code> to not split it.
+   * @param aggregateBy Aggregate the usage over the whole period or by day, or <code>null</code>
+   *     for the API default (whole period).
+   * @param page Page number, as returned by {@link LanguagePairUsageReport#getNextPage()} of the
+   *     previous page, or <code>null</code> for the first page.
+   * @return {@link LanguagePairUsageReport} containing the usage statistics.
+   * @throws NullPointerException If startDate or endDate is <code>null</code>.
+   * @throws InterruptedException If the thread is interrupted during execution of this function.
+   * @throws DeepLException If any error occurs while communicating with the DeepL API.
+   */
+  public LanguagePairUsageReport getLanguagePairUsageAnalytics(
+      LocalDate startDate,
+      LocalDate endDate,
+      @Nullable LanguagePairUsageGroupBy groupBy,
+      @Nullable CustomTagUsageAggregateBy aggregateBy,
+      @Nullable Integer page)
+      throws DeepLException, InterruptedException {
+    return getLanguagePairUsageAnalytics(
+        startDate,
+        endDate,
+        groupBy != null ? groupBy.getValue() : null,
+        aggregateBy != null ? aggregateBy.getValue() : null,
+        page);
+  }
+
+  /**
+   * Functions the same as {@link DeepLAdminClient#getLanguagePairUsageAnalytics(LocalDate,
+   * LocalDate, LanguagePairUsageGroupBy, CustomTagUsageAggregateBy, Integer)} but takes the
+   * grouping and the aggregation as strings, sent as given, for values not yet in {@link
+   * LanguagePairUsageGroupBy} and {@link CustomTagUsageAggregateBy}. Several groupings are passed
+   * comma-separated.
+   */
+  public LanguagePairUsageReport getLanguagePairUsageAnalytics(
+      LocalDate startDate,
+      LocalDate endDate,
+      @Nullable String groupBy,
+      @Nullable String aggregateBy,
+      @Nullable Integer page)
+      throws DeepLException, InterruptedException {
+    List<KeyValuePair<String, String>> queryParams = createDateParams(startDate, endDate);
+    if (groupBy != null) {
+      queryParams.add(new KeyValuePair<>("group_by", groupBy));
+    }
+    if (aggregateBy != null) {
+      queryParams.add(new KeyValuePair<>("aggregate_by", aggregateBy));
+    }
+    if (page != null) {
+      queryParams.add(new KeyValuePair<>("page", page.toString()));
+    }
+    HttpResponse response =
+        httpClientWrapper.sendGetRequestWithBackoff(
+            "/v2/admin/analytics/language-pairs" + ApiClientHelper.createQueryString(queryParams));
+    checkResponse(response);
+    return jsonParser.parseLanguagePairUsageReport(response.getBody());
+  }
+
+  /**
+   * Functions the same as {@link DeepLAdminClient#getLanguagePairUsageAnalytics(LocalDate,
+   * LocalDate, LanguagePairUsageGroupBy, CustomTagUsageAggregateBy, Integer)} but retrieves the
+   * first page, not split by API key and aggregated over the whole period.
+   */
+  public LanguagePairUsageReport getLanguagePairUsageAnalytics(
+      LocalDate startDate, LocalDate endDate) throws DeepLException, InterruptedException {
+    return getLanguagePairUsageAnalytics(startDate, endDate, (String) null, null, null);
+  }
+
+  /**
+   * Functions the same as {@link DeepLAdminClient#getLanguagePairUsageAnalytics(LocalDate,
+   * LocalDate, LanguagePairUsageGroupBy, CustomTagUsageAggregateBy, Integer)} but takes the dates
+   * as ISO 8601 strings in the format <code>YYYY-MM-DD</code>, which are UTC calendar days.
+   *
+   * @throws NullPointerException If startDate or endDate is <code>null</code>.
+   * @throws IllegalArgumentException If a date is not a valid <code>YYYY-MM-DD</code> date.
+   */
+  public LanguagePairUsageReport getLanguagePairUsageAnalytics(
+      String startDate,
+      String endDate,
+      @Nullable LanguagePairUsageGroupBy groupBy,
+      @Nullable CustomTagUsageAggregateBy aggregateBy,
+      @Nullable Integer page)
+      throws DeepLException, InterruptedException {
+    return getLanguagePairUsageAnalytics(
+        parseDate("startDate", startDate),
+        parseDate("endDate", endDate),
+        groupBy,
+        aggregateBy,
+        page);
+  }
+
+  /**
+   * Functions the same as {@link DeepLAdminClient#getLanguagePairUsageAnalytics(LocalDate,
+   * LocalDate, String, String, Integer)} but takes the dates as <code>YYYY-MM-DD</code> strings.
+   *
+   * @throws NullPointerException If startDate or endDate is <code>null</code>.
+   * @throws IllegalArgumentException If a date is not a valid <code>YYYY-MM-DD</code> date.
+   */
+  public LanguagePairUsageReport getLanguagePairUsageAnalytics(
+      String startDate,
+      String endDate,
+      @Nullable String groupBy,
+      @Nullable String aggregateBy,
+      @Nullable Integer page)
+      throws DeepLException, InterruptedException {
+    return getLanguagePairUsageAnalytics(
+        parseDate("startDate", startDate),
+        parseDate("endDate", endDate),
+        groupBy,
+        aggregateBy,
+        page);
+  }
+
+  /**
+   * Functions the same as {@link DeepLAdminClient#getLanguagePairUsageAnalytics(String, String,
+   * LanguagePairUsageGroupBy, CustomTagUsageAggregateBy, Integer)} but retrieves the first page,
+   * not split by API key and aggregated over the whole period.
+   */
+  public LanguagePairUsageReport getLanguagePairUsageAnalytics(String startDate, String endDate)
+      throws DeepLException, InterruptedException {
+    return getLanguagePairUsageAnalytics(startDate, endDate, (String) null, null, null);
+  }
+
+  /**
+   * Functions the same as {@link DeepLAdminClient#getLanguagePairUsageAnalytics(LocalDate,
+   * LocalDate, LanguagePairUsageGroupBy, CustomTagUsageAggregateBy, Integer)} but takes the dates
+   * as {@link Date} values, of which the UTC day is sent.
+   */
+  public LanguagePairUsageReport getLanguagePairUsageAnalytics(
+      Date startDate,
+      Date endDate,
+      @Nullable LanguagePairUsageGroupBy groupBy,
+      @Nullable CustomTagUsageAggregateBy aggregateBy,
+      @Nullable Integer page)
+      throws DeepLException, InterruptedException {
+    return getLanguagePairUsageAnalytics(
+        utcDay(startDate), utcDay(endDate), groupBy, aggregateBy, page);
+  }
+
+  /**
+   * Functions the same as {@link DeepLAdminClient#getLanguagePairUsageAnalytics(LocalDate,
+   * LocalDate, String, String, Integer)} but takes the dates as {@link Date} values, of which the
+   * UTC day is sent.
+   */
+  public LanguagePairUsageReport getLanguagePairUsageAnalytics(
+      Date startDate,
+      Date endDate,
+      @Nullable String groupBy,
+      @Nullable String aggregateBy,
+      @Nullable Integer page)
+      throws DeepLException, InterruptedException {
+    return getLanguagePairUsageAnalytics(
+        utcDay(startDate), utcDay(endDate), groupBy, aggregateBy, page);
+  }
+
+  /**
+   * Functions the same as {@link DeepLAdminClient#getLanguagePairUsageAnalytics(Date, Date,
+   * LanguagePairUsageGroupBy, CustomTagUsageAggregateBy, Integer)} but retrieves the first page,
+   * not split by API key and aggregated over the whole period.
+   */
+  public LanguagePairUsageReport getLanguagePairUsageAnalytics(Date startDate, Date endDate)
+      throws DeepLException, InterruptedException {
+    return getLanguagePairUsageAnalytics(startDate, endDate, (String) null, null, null);
+  }
+
+  /**
+   * Functions the same as {@link DeepLAdminClient#getLanguagePairUsageAnalytics(LocalDate,
+   * LocalDate, LanguagePairUsageGroupBy, CustomTagUsageAggregateBy, Integer)} but takes the dates
+   * as {@link Instant} values, of which the UTC day is sent.
+   */
+  public LanguagePairUsageReport getLanguagePairUsageAnalytics(
+      Instant startDate,
+      Instant endDate,
+      @Nullable LanguagePairUsageGroupBy groupBy,
+      @Nullable CustomTagUsageAggregateBy aggregateBy,
+      @Nullable Integer page)
+      throws DeepLException, InterruptedException {
+    return getLanguagePairUsageAnalytics(
+        utcDay(startDate), utcDay(endDate), groupBy, aggregateBy, page);
+  }
+
+  /**
+   * Functions the same as {@link DeepLAdminClient#getLanguagePairUsageAnalytics(LocalDate,
+   * LocalDate, String, String, Integer)} but takes the dates as {@link Instant} values, of which
+   * the UTC day is sent.
+   */
+  public LanguagePairUsageReport getLanguagePairUsageAnalytics(
+      Instant startDate,
+      Instant endDate,
+      @Nullable String groupBy,
+      @Nullable String aggregateBy,
+      @Nullable Integer page)
+      throws DeepLException, InterruptedException {
+    return getLanguagePairUsageAnalytics(
+        utcDay(startDate), utcDay(endDate), groupBy, aggregateBy, page);
+  }
+
+  /**
+   * Functions the same as {@link DeepLAdminClient#getLanguagePairUsageAnalytics(Instant, Instant,
+   * LanguagePairUsageGroupBy, CustomTagUsageAggregateBy, Integer)} but retrieves the first page,
+   * not split by API key and aggregated over the whole period.
+   */
+  public LanguagePairUsageReport getLanguagePairUsageAnalytics(Instant startDate, Instant endDate)
+      throws DeepLException, InterruptedException {
+    return getLanguagePairUsageAnalytics(startDate, endDate, (String) null, null, null);
+  }
+
+  /**
    * Creates a developer key in the organization. The request is retried only when the API cannot
    * have processed it (HTTP 429 or a failure while connecting, such as a DNS resolution failure, a
    * refused connection, an unreachable host or network or a connect timeout; not a TLS or proxy

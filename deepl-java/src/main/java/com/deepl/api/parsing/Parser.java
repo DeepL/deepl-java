@@ -342,6 +342,10 @@ public class Parser {
     return parseAdmin(json, adminParser::parseCustomTagUsageReport);
   }
 
+  public LanguagePairUsageReport parseLanguagePairUsageReport(String json) throws DeepLException {
+    return parseAdmin(json, adminParser::parseLanguagePairUsageReport);
+  }
+
   // B8: a malformed or empty response raises DeepLException, never a raw JSON or null error.
   private static <T> T parse(java.util.function.Supplier<T> parse) throws DeepLException {
     T result;

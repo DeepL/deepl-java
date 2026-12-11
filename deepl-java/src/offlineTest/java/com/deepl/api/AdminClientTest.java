@@ -55,6 +55,30 @@ class AdminClientTest {
           + "\"usage_limits\":{\"characters\":5000,\"speech_to_text_milliseconds\":null,"
           + "\"speech_to_speech_milliseconds\":60000}}";
 
+  private static final String LANGUAGE_PAIR_GROUPED_BY_KEY_AND_DAY =
+      "{\"language_pair_usage_report\":{\"group_by\":[\"key\"],\"aggregate_by\":\"day\","
+          + "\"start_date\":\"2026-10-01T00:00:00\",\"end_date\":\"2026-10-14T00:00:00\","
+          + "\"next_page\":null,\"language_pair_usages\":["
+          + "{\"source_language\":\"en\",\"target_language\":\"ja\","
+          + "\"api_key\":\"6909****92c8\",\"api_key_label\":\"Production key\","
+          + "\"usage_date\":\"2026-10-02T00:00:00Z\",\"usage\":{\"total_characters\":120400,"
+          + "\"text_translation_characters\":100000,\"document_translation_characters\":20400,"
+          + "\"text_improvement_characters\":7,\"speech_to_text_minutes\":1.5,"
+          + "\"speech_to_speech_minutes\":2.25}},"
+          + "{\"source_language\":\"en\",\"target_language\":\"ja\",\"api_key\":\"-\","
+          + "\"api_key_label\":\"unknown\",\"usage_date\":\"2026-10-02T00:00:00Z\","
+          + "\"usage\":{\"total_characters\":250,\"text_translation_characters\":250,"
+          + "\"document_translation_characters\":0,\"text_improvement_characters\":0,"
+          + "\"speech_to_text_minutes\":0,\"speech_to_speech_minutes\":0}}]}}";
+  private static final String LANGUAGE_PAIR_PERIOD_TOTALS =
+      "{\"language_pair_usage_report\":{\"aggregate_by\":\"period\","
+          + "\"start_date\":\"2026-10-01T00:00:00\",\"end_date\":\"2026-10-14T00:00:00\","
+          + "\"next_page\":null,\"language_pair_usages\":["
+          + "{\"source_language\":\"en\",\"target_language\":\"ja\","
+          + "\"usage\":{\"total_characters\":120650,\"text_translation_characters\":100250,"
+          + "\"document_translation_characters\":20400,\"text_improvement_characters\":0,"
+          + "\"speech_to_text_minutes\":0,\"speech_to_speech_minutes\":0}}]}}";
+
   private final DeepLAdminClient client = OfflineClient.createAdminClient(wm);
 
   @Test
@@ -395,6 +419,98 @@ class AdminClientTest {
     assertEquals(utcMidnight("2026-05-03"), report.getStartDate());
     assertEquals(utcMidnight("2026-05-15"), report.getEndDate());
     assertEquals(utcMidnight("2026-05-04"), report.getUsage().get(0).getUsageDate());
+  }
+
+  @Test
+  void getsLanguagePairUsageAnalyticsWithOnlyTheDates() throws Exception {
+    wm.stubFor(
+        get("/v2/admin/analytics/language-pairs?start_date=2026-10-01&end_date=2026-10-14")
+            .willReturn(okJson(LANGUAGE_PAIR_PERIOD_TOTALS)));
+    LanguagePairUsageReport report =
+        client.getLanguagePairUsageAnalytics(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 14));
+
+    assertEquals(1, report.getLanguagePairUsages().size());
+  }
+
+  @Test
+  void sendsLanguagePairGroupByAggregateByAndPage() throws Exception {
+    wm.stubFor(
+        get("/v2/admin/analytics/language-pairs"
+                + "?start_date=2026-10-01&end_date=2026-10-14&group_by=key&aggregate_by=day&page=2")
+            .willReturn(okJson(LANGUAGE_PAIR_GROUPED_BY_KEY_AND_DAY)));
+    client.getLanguagePairUsageAnalytics(
+        "2026-10-01", "2026-10-14", LanguagePairUsageGroupBy.Key, CustomTagUsageAggregateBy.Day, 2);
+    client.getLanguagePairUsageAnalytics("2026-10-01", "2026-10-14", "key", "day", 2);
+    assertEquals(2, wm.getAllServeEvents().size());
+  }
+
+  @Test
+  void parsesALanguagePairUsageReportGroupedByKeyAndDay() throws Exception {
+    wm.stubFor(
+        get(urlPathEqualTo("/v2/admin/analytics/language-pairs"))
+            .willReturn(okJson(LANGUAGE_PAIR_GROUPED_BY_KEY_AND_DAY)));
+    LanguagePairUsageReport report =
+        client.getLanguagePairUsageAnalytics(
+            "2026-10-01",
+            "2026-10-14",
+            LanguagePairUsageGroupBy.Key,
+            CustomTagUsageAggregateBy.Day,
+            null);
+
+    assertEquals(Collections.singletonList("key"), report.getGroupBy());
+    assertEquals("day", report.getAggregateBy());
+    assertEquals(utcMidnight("2026-10-01"), report.getStartDate());
+    assertEquals(utcMidnight("2026-10-14"), report.getEndDate());
+    assertNull(report.getNextPage());
+    assertEquals(2, report.getLanguagePairUsages().size());
+    LanguagePairUsage item = report.getLanguagePairUsages().get(0);
+    assertEquals("en", item.getSourceLanguage());
+    assertEquals("ja", item.getTargetLanguage());
+    assertEquals("6909****92c8", item.getApiKey());
+    assertEquals("Production key", item.getApiKeyLabel());
+    assertEquals(utcMidnight("2026-10-02"), item.getUsageDate());
+    assertEquals(120400, item.getUsage().getTotalCharacters());
+    assertEquals(100000, item.getUsage().getTextTranslationCharacters());
+    assertEquals(20400, item.getUsage().getDocumentTranslationCharacters());
+    assertEquals(7, item.getUsage().getTextImprovementCharacters());
+    assertEquals(1.5, item.getUsage().getSpeechToTextMinutes());
+    assertEquals(2.25, item.getUsage().getSpeechToSpeechMinutes());
+    LanguagePairUsage removedKey = report.getLanguagePairUsages().get(1);
+    assertEquals("-", removedKey.getApiKey());
+    assertEquals("unknown", removedKey.getApiKeyLabel());
+  }
+
+  @Test
+  void parsesALanguagePairUsageReportOverThePeriod() throws Exception {
+    wm.stubFor(
+        get(urlPathEqualTo("/v2/admin/analytics/language-pairs"))
+            .willReturn(okJson(LANGUAGE_PAIR_PERIOD_TOTALS)));
+    LanguagePairUsageReport report =
+        client.getLanguagePairUsageAnalytics("2026-10-01", "2026-10-14");
+
+    assertTrue(report.getGroupBy().isEmpty());
+    assertEquals("period", report.getAggregateBy());
+    assertNull(report.getNextPage());
+    LanguagePairUsage item = report.getLanguagePairUsages().get(0);
+    assertEquals("en", item.getSourceLanguage());
+    assertNull(item.getApiKey());
+    assertNull(item.getApiKeyLabel());
+    assertNull(item.getUsageDate());
+    assertEquals(120650, item.getUsage().getTotalCharacters());
+  }
+
+  @Test
+  void readsTheLanguagePairUsageNextPage() throws Exception {
+    wm.stubFor(
+        get(urlPathEqualTo("/v2/admin/analytics/language-pairs"))
+            .willReturn(
+                okJson(
+                    "{\"language_pair_usage_report\":{\"aggregate_by\":\"period\","
+                        + "\"next_page\":2,\"language_pair_usages\":[]}}")));
+    LanguagePairUsageReport report =
+        client.getLanguagePairUsageAnalytics("2026-10-01", "2026-10-14");
+
+    assertEquals(2, report.getNextPage());
   }
 
   @Test

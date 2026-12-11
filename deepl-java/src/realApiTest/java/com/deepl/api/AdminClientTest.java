@@ -35,6 +35,21 @@ class AdminClientTest {
   }
 
   @Test
+  void getsTheLanguagePairUsageAnalytics() throws Exception {
+    LanguagePairUsageReport report =
+        client.getLanguagePairUsageAnalytics(
+            today.minusDays(7),
+            today,
+            LanguagePairUsageGroupBy.Key,
+            CustomTagUsageAggregateBy.Day,
+            null);
+    assertNotNull(report.getStartDate());
+    assertNotNull(report.getEndDate());
+    assertEquals("day", report.getAggregateBy());
+    assertNotNull(report.getLanguagePairUsages());
+  }
+
+  @Test
   void createsListsAndDeactivatesADeveloperKey() throws Exception {
     String label = RealApiNames.getUniqueName("admin-key");
     DeveloperKey key = client.createDeveloperKey(new CreateDeveloperKeyOptions().setLabel(label));

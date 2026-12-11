@@ -1977,7 +1977,8 @@ a `null` date a `NullPointerException`),
 or as `java.util.Date` or `java.time.Instant` values, of which the UTC day is
 sent: `2026-10-20T00:00+02:00` is the UTC day `2026-10-19`. The API requires the end date to be after the start date
 (so a report covers at least two days) and at most 366 days after it;
-otherwise both analytics functions throw a `DeepLException`. Dates in the
+otherwise `getUsageAnalytics()` and `getCustomTagUsageAnalytics()` throw a
+`DeepLException`. Dates in the
 reports (`getStartDate()`, `getEndDate()`, `getUsageDate()`) are
 `java.util.Date` values at midnight UTC of the day.
 Pass a `groupBy` argument to break the usage down by key
@@ -2038,6 +2039,46 @@ class AdminExample {  // Continuing class AdminExample from above
                 System.out.printf("%s: %d%n",
                                   tagUsage.getCustomTag(),
                                   tagUsage.getBreakdown().getTotalCharacters());
+            }
+            page = report.getNextPage();
+        } while (page != null);
+    }
+}
+```
+
+`getLanguagePairUsageAnalytics()` returns a `LanguagePairUsageReport` with the
+usage per source and target language pair. It takes the same date types, but
+the API has its own date rules: the start date must not be after the current
+UTC day and at most 63 days in the past, otherwise it throws a
+`DeepLException`; data is available up to the previous UTC day. Pass
+`LanguagePairUsageGroupBy.Key` as `groupBy` to split the usage by API key
+(`LanguagePairUsage.getApiKey()` and `getApiKeyLabel()`, which the API returns
+as `"-"` and `"unknown"` for keys no longer on the account). `aggregateBy` and
+`page` work as for `getCustomTagUsageAnalytics()`; with
+`CustomTagUsageAggregateBy.Day`, `getUsageDate()` is set. Strings are sent as
+given. `getGroupBy()` returns the grouping as the API sends it, or an empty
+list without grouping. Each item's `getUsage()` is an `AdminUsageBreakdown`.
+`getLanguagePairUsages()` is empty for accounts without language pair-level
+data.
+
+```java
+import com.deepl.api.*;
+import java.time.LocalDate;
+
+class AdminExample {  // Continuing class AdminExample from above
+    public void languagePairUsageExample() throws Exception {
+        Integer page = null;
+        do {
+            LanguagePairUsageReport report = adminClient.getLanguagePairUsageAnalytics(
+                    LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 14),
+                    LanguagePairUsageGroupBy.Key, CustomTagUsageAggregateBy.Day, page);
+            for (LanguagePairUsage pairUsage : report.getLanguagePairUsages()) {
+                System.out.printf("%s -> %s, %s on %s: %d%n",
+                                  pairUsage.getSourceLanguage(),
+                                  pairUsage.getTargetLanguage(),
+                                  pairUsage.getApiKeyLabel(),
+                                  pairUsage.getUsageDate(),
+                                  pairUsage.getUsage().getTotalCharacters());
             }
             page = report.getNextPage();
         } while (page != null);
