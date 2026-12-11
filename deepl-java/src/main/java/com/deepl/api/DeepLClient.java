@@ -4910,7 +4910,6 @@ public class DeepLClient {
     return waitUntilExampleDocumentJobDone(exampleDocumentJobId(job), timeout);
   }
 
-  /** Extracts the ID of the given example document. */
   private static String exampleDocumentId(ExampleDocumentInfo exampleDocument) {
     return idOf("exampleDocument", exampleDocument, ExampleDocumentInfo::getExampleDocumentId);
   }
@@ -4935,7 +4934,6 @@ public class DeepLClient {
     }
   }
 
-  /** Extracts the ID of the given example document job. */
   private static String exampleDocumentJobId(ExampleDocumentJob job) {
     return idOf("job", job, ExampleDocumentJob::getJobId);
   }
