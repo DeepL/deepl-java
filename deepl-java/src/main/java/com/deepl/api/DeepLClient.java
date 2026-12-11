@@ -114,7 +114,7 @@ public class DeepLClient {
    */
   static String constructUserAgentString(boolean sendPlatformInfo, @Nullable AppInfo appInfo) {
     StringBuilder sb = new StringBuilder();
-    sb.append("deepl-java/2.0.1");
+    sb.append("deepl-java/2.1.0");
     if (sendPlatformInfo) {
       sb.append(" (");
       Properties props = System.getProperties();
