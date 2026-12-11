@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- Example documents: `DeepLClient.listExampleDocuments()`,
+  `getExampleDocument()`, `deleteExampleDocument()`,
+  `createExampleDocumentImport()`, `uploadExampleDocumentFile()`,
+  `importExampleDocumentFromFilepath()`, `getExampleDocumentJob()` and
+  `waitUntilExampleDocumentJobDone()`, with the new `ExampleDocumentInfo`,
+  `ExampleDocumentImport`, `ExampleDocumentJob`, `ExampleDocumentJobResult`,
+  `ExampleDocumentJobException`, `CreateExampleDocumentImportOptions` and
+  `ImportExampleDocumentOptions`.
+- `TranslationCustomizations.setExampleDocumentIds()` also accepts
+  `ExampleDocumentInfo` objects and sends their IDs.
 - `TextTranslationOptions.setCustomizations()` sends the `customizations`
   object of text translation: glossary IDs, a style rule, custom instructions,
   several translation memories with a threshold, example document IDs and

@@ -897,7 +897,9 @@ class TranslateTextTest {
                     new TranslationMemoryCustomization(
                         new TranslationMemoryInfo(
                             "t2", "n", "en", Collections.singletonList("de"), 1))))
-            .setExampleDocumentIds(Arrays.asList("e1", "e2"))
+            .setExampleDocumentIds(
+                new ExampleDocumentInfo("e1", "n", "de", new Date()),
+                new ExampleDocumentInfo("e2", "n", "de", new Date()))
             .setOnNoMatch(OnNoMatch.SKIP);
     return Stream.of(Arguments.of("ids", ids), Arguments.of("objects", objects));
   }

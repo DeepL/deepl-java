@@ -108,12 +108,26 @@ public class TranslationCustomizations {
   /**
    * Sets the IDs of the example documents to use. By default, this value is <code>null</code> and
    * no example documents are used. A <code>null</code> entry throws a {@link NullPointerException}
-   * when the request is built, before it is sent.
+   * when the request is built, before it is sent. To pass {@link ExampleDocumentInfo} objects, use
+   * {@link #setExampleDocumentIds(ExampleDocumentInfo, ExampleDocumentInfo...)}.
    */
   public TranslationCustomizations setExampleDocumentIds(
       @Nullable List<String> exampleDocumentIds) {
     this.exampleDocumentIds =
         exampleDocumentIds == null ? null : new ArrayList<>(exampleDocumentIds);
+    return this;
+  }
+
+  /**
+   * Sets the example documents to use. To pass a list, pass the example document IDs to {@link
+   * #setExampleDocumentIds(List)}.
+   *
+   * @throws IllegalArgumentException If an example document has no ID.
+   * @throws NullPointerException If an entry or the array of further entries is <code>null</code>.
+   */
+  public TranslationCustomizations setExampleDocumentIds(
+      ExampleDocumentInfo first, ExampleDocumentInfo... more) {
+    this.exampleDocumentIds = ResourceIds.ofExampleDocuments(first, more);
     return this;
   }
 

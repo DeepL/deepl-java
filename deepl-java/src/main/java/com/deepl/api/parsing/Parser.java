@@ -31,6 +31,7 @@ public class Parser {
     gsonBuilder.registerTypeAdapter(Usage.class, new UsageDeserializer());
     gsonBuilder.registerTypeAdapter(
         TranslationMemoryJob.class, new TranslationMemoryJobDeserializer());
+    gsonBuilder.registerTypeAdapter(ExampleDocumentJob.class, new ExampleDocumentJobDeserializer());
     gsonBuilder.registerTypeAdapter(StyleProfile.class, new StyleProfileDeserializer());
     gson = gsonBuilder.create();
     adminParser =
@@ -244,6 +245,27 @@ public class Parser {
 
   public TranslationMemoryJob parseTranslationMemoryJob(String json) throws DeepLException {
     return parse(() -> gson.fromJson(json, TranslationMemoryJob.class));
+  }
+
+  public List<ExampleDocumentInfo> parseExampleDocumentInfoList(String json) throws DeepLException {
+    return parse(
+        () -> {
+          ExampleDocumentListResponse result =
+              gson.fromJson(json, ExampleDocumentListResponse.class);
+          return result.getExampleDocuments();
+        });
+  }
+
+  public ExampleDocumentInfo parseExampleDocumentInfo(String json) throws DeepLException {
+    return parse(() -> gson.fromJson(json, ExampleDocumentInfo.class));
+  }
+
+  public ExampleDocumentImport parseExampleDocumentImport(String json) throws DeepLException {
+    return parse(() -> gson.fromJson(json, ExampleDocumentImport.class));
+  }
+
+  public ExampleDocumentJob parseExampleDocumentJob(String json) throws DeepLException {
+    return parse(() -> gson.fromJson(json, ExampleDocumentJob.class));
   }
 
   public CustomInstruction parseCustomInstruction(String json) throws DeepLException {

@@ -39,6 +39,13 @@ public class DeepLClient {
   private final ThreadLocal<TranslationMemoryJob[]> fetchedTranslationMemoryJobSink =
       new ThreadLocal<>();
 
+  /** Default MIME type of example document uploads whose content type is not declared. */
+  public static final String EXAMPLE_DOCUMENT_FILE_CONTENT_TYPE = "application/octet-stream";
+
+  // As fetchedTranslationMemoryJobSink, for the example document file helper.
+  private final ThreadLocal<ExampleDocumentJob[]> fetchedExampleDocumentJobSink =
+      new ThreadLocal<>();
+
   /** Base URL for DeepL API Free accounts. */
   private static final String DEEPL_SERVER_URL_FREE = "https://api-free.deepl.com";
   /** Base URL for DeepL API Pro accounts */
@@ -4447,6 +4454,537 @@ public class DeepLClient {
       throws TranslationMemoryJobException, InterruptedException {
     return exportTranslationMemoryToFilepath(
         translationMemoryIdForJob(translationMemory), outputStream, null);
+  }
+
+  /**
+   * Retrieves a list of example documents available for the account associated with the DeepL API
+   * auth key, newest first. Only fully imported example documents are listed.
+   *
+   * @param page Page number to retrieve (starting from 0), or <code>null</code>.
+   * @param pageSize Number of items per page, or <code>null</code>.
+   * @return List of {@link ExampleDocumentInfo} objects.
+   * @throws InterruptedException If the thread is interrupted during execution of this function.
+   * @throws DeepLException If any error occurs while communicating with the DeepL API.
+   */
+  public List<ExampleDocumentInfo> listExampleDocuments(
+      @Nullable Integer page, @Nullable Integer pageSize)
+      throws DeepLException, InterruptedException {
+    ArrayList<KeyValuePair<String, String>> queryParams = new ArrayList<>();
+    if (page != null) {
+      queryParams.add(new KeyValuePair<>("page", page.toString()));
+    }
+    if (pageSize != null) {
+      queryParams.add(new KeyValuePair<>("page_size", pageSize.toString()));
+    }
+
+    String relativeUrl = "/v3/example_documents" + ApiClientHelper.createQueryString(queryParams);
+    HttpResponse response = httpClientWrapper.sendGetRequestWithBackoff(relativeUrl);
+    checkResponse(response, false);
+    return jsonParser.parseExampleDocumentInfoList(response.getBody());
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#listExampleDocuments(Integer, Integer)} but with
+   * default parameters (all null).
+   *
+   * @see DeepLClient#listExampleDocuments(Integer, Integer)
+   */
+  public List<ExampleDocumentInfo> listExampleDocuments()
+      throws DeepLException, InterruptedException {
+    return listExampleDocuments(null, null);
+  }
+
+  /**
+   * Retrieves information about the example document with the specified ID and returns an {@link
+   * ExampleDocumentInfo} object containing details.
+   *
+   * @param exampleDocumentId ID of the example document to retrieve.
+   * @return {@link ExampleDocumentInfo} object with details about the example document.
+   * @throws NotFoundException If no example document with the given ID is found.
+   * @throws InterruptedException If the thread is interrupted during execution of this function.
+   * @throws DeepLException If any error occurs while communicating with the DeepL API.
+   */
+  public ExampleDocumentInfo getExampleDocument(String exampleDocumentId)
+      throws DeepLException, InterruptedException, NotFoundException {
+    String relativeUrl = exampleDocumentPath(exampleDocumentId);
+    HttpResponse response = httpClientWrapper.sendGetRequestWithBackoff(relativeUrl);
+    checkResponse(response, false);
+    return jsonParser.parseExampleDocumentInfo(response.getBody());
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#getExampleDocument(String)} but accepts an {@link
+   * ExampleDocumentInfo} object.
+   *
+   * @see DeepLClient#getExampleDocument(String)
+   */
+  public ExampleDocumentInfo getExampleDocument(ExampleDocumentInfo exampleDocument)
+      throws DeepLException, InterruptedException, NotFoundException {
+    return getExampleDocument(exampleDocumentId(exampleDocument));
+  }
+
+  /**
+   * Deletes the example document with the specified ID. Deleting an already deleted example
+   * document succeeds.
+   *
+   * @param exampleDocumentId ID of the example document to delete.
+   * @throws NotFoundException If no example document with the given ID is found.
+   * @throws InterruptedException If the thread is interrupted during execution of this function.
+   * @throws DeepLException If any error occurs while communicating with the DeepL API.
+   */
+  public void deleteExampleDocument(String exampleDocumentId)
+      throws DeepLException, InterruptedException, NotFoundException {
+    String relativeUrl = exampleDocumentPath(exampleDocumentId);
+    HttpResponse response = httpClientWrapper.sendDeleteRequestWithBackoff(relativeUrl);
+    checkResponse(response, false);
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#deleteExampleDocument(String)} but accepts an {@link
+   * ExampleDocumentInfo} object.
+   *
+   * @see DeepLClient#deleteExampleDocument(String)
+   */
+  public void deleteExampleDocument(ExampleDocumentInfo exampleDocument)
+      throws DeepLException, InterruptedException, NotFoundException {
+    deleteExampleDocument(exampleDocumentId(exampleDocument));
+  }
+
+  /**
+   * Creates an import job for a new example document.
+   *
+   * <p>The job only declares the file; upload the file itself to the returned upload URL with
+   * {@link DeepLClient#uploadExampleDocumentFile(ExampleDocumentImport, byte[])}, then poll {@link
+   * DeepLClient#getExampleDocumentJob(String)} for the outcome. Use {@link
+   * DeepLClient#importExampleDocumentFromFilepath(File, ImportExampleDocumentOptions)} to do all
+   * three steps at once.
+   *
+   * <p>The create request is retried only when the request was not sent: after HTTP 429 or a
+   * failure while connecting (for example a DNS resolution failure, a refused connection, an
+   * unreachable host or network, or a connect timeout), but not after a TLS or proxy failure.
+   *
+   * @param fileName Name of the file to import including its extension, for example
+   *     "newsletter.txt". The extension decides how the file is read.
+   * @param contentLength Size of the file in bytes.
+   * @param options Options for the import job (content type, display name, extra body parameters),
+   *     or <code>null</code>.
+   * @return {@link ExampleDocumentImport} object with the job ID and upload URL.
+   * @throws InterruptedException If the thread is interrupted during execution of this function.
+   * @throws DeepLException If any error occurs while communicating with the DeepL API.
+   */
+  public ExampleDocumentImport createExampleDocumentImport(
+      String fileName, long contentLength, @Nullable CreateExampleDocumentImportOptions options)
+      throws DeepLException, InterruptedException {
+    validateParameter("fileName", fileName);
+    if (contentLength <= 0) {
+      throw new IllegalArgumentException("contentLength must be greater than 0");
+    }
+
+    Map<String, Object> sourceFile = new LinkedHashMap<>();
+    sourceFile.put("file_name", fileName);
+    sourceFile.put("content_length", contentLength);
+    Map<String, Object> requestData = new LinkedHashMap<>();
+    requestData.put("source_file", sourceFile);
+    if (options != null) {
+      putIfNotNull(sourceFile, "content_type", options.getContentType());
+      if (options.getDisplayName() != null) {
+        Map<String, Object> parameters = new LinkedHashMap<>();
+        parameters.put("display_name", options.getDisplayName());
+        requestData.put("parameters", parameters);
+      }
+    }
+
+    String jsonBody = jsonBodyWithExtraParameters(requestData, options);
+    HttpResponse response =
+        httpClientWrapper.sendJsonRequestRetryingOnlyUnprocessed(
+            "/v3/example_documents/import", jsonBody);
+    checkResponse(response, false);
+    return jsonParser.parseExampleDocumentImport(response.getBody());
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#createExampleDocumentImport(String, long,
+   * CreateExampleDocumentImportOptions)} but with default options.
+   *
+   * @see DeepLClient#createExampleDocumentImport(String, long, CreateExampleDocumentImportOptions)
+   */
+  public ExampleDocumentImport createExampleDocumentImport(String fileName, long contentLength)
+      throws DeepLException, InterruptedException {
+    return createExampleDocumentImport(fileName, contentLength, null);
+  }
+
+  /**
+   * Uploads a file to the upload URL of an example document import job, which starts processing.
+   *
+   * <p>The upload URL is a pre-signed storage URL outside of the DeepL API, so the authentication
+   * key is not sent with this request.
+   *
+   * @param uploadUrl Upload URL returned by {@link DeepLClient#createExampleDocumentImport(String,
+   *     long, CreateExampleDocumentImportOptions)}.
+   * @param fileContent Content of the file to upload.
+   * @param contentType MIME type of the file, which must match the content type declared when the
+   *     import job was created. Optional, defaults to "application/octet-stream" when <code>null
+   *     </code>.
+   * @throws NullPointerException If uploadUrl or fileContent is <code>null</code>; checked before
+   *     any request.
+   * @throws InterruptedException If the thread is interrupted during execution of this function.
+   * @throws DeepLException If any error occurs while uploading the file.
+   */
+  public void uploadExampleDocumentFile(
+      String uploadUrl, byte[] fileContent, @Nullable String contentType)
+      throws DeepLException, InterruptedException {
+    validateParameter("uploadUrl", uploadUrl);
+    if (contentType == null) {
+      contentType = EXAMPLE_DOCUMENT_FILE_CONTENT_TYPE;
+    }
+    validateParameter("contentType", contentType);
+    Objects.requireNonNull(fileContent, "fileContent");
+    HttpResponse response =
+        httpClientWrapper.sendAssetPutRequestWithBackoff(uploadUrl, fileContent, contentType);
+    if (response.getCode() < 200 || response.getCode() >= 300) {
+      throw new DeepLException(
+              String.format(
+                  "Error uploading example document file, HTTP status: %d", response.getCode()))
+          .setHttpStatusCode(response.getCode());
+    }
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#uploadExampleDocumentFile(String, byte[], String)} but
+   * uses the default content type "application/octet-stream".
+   *
+   * @see DeepLClient#uploadExampleDocumentFile(String, byte[], String)
+   */
+  public void uploadExampleDocumentFile(String uploadUrl, byte[] fileContent)
+      throws DeepLException, InterruptedException {
+    uploadExampleDocumentFile(uploadUrl, fileContent, EXAMPLE_DOCUMENT_FILE_CONTENT_TYPE);
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#uploadExampleDocumentFile(String, byte[], String)} but
+   * accepts the {@link ExampleDocumentImport} object holding the upload URL.
+   *
+   * @see DeepLClient#uploadExampleDocumentFile(String, byte[], String)
+   */
+  public void uploadExampleDocumentFile(
+      ExampleDocumentImport exampleDocumentImport, byte[] fileContent, @Nullable String contentType)
+      throws DeepLException, InterruptedException {
+    Objects.requireNonNull(exampleDocumentImport, "exampleDocumentImport");
+
+    uploadExampleDocumentFile(exampleDocumentImport.getUploadUrl(), fileContent, contentType);
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#uploadExampleDocumentFile(ExampleDocumentImport,
+   * byte[], String)} but uses the default content type "application/octet-stream".
+   *
+   * @see DeepLClient#uploadExampleDocumentFile(ExampleDocumentImport, byte[], String)
+   */
+  public void uploadExampleDocumentFile(
+      ExampleDocumentImport exampleDocumentImport, byte[] fileContent)
+      throws DeepLException, InterruptedException {
+    uploadExampleDocumentFile(
+        exampleDocumentImport, fileContent, EXAMPLE_DOCUMENT_FILE_CONTENT_TYPE);
+  }
+
+  /**
+   * Imports a file as a new example document: creates the import job, uploads the file, and waits
+   * for processing to finish.
+   *
+   * <p>The create request is retried only when the request was not sent: after HTTP 429 or a
+   * failure while connecting (for example a DNS resolution failure, a refused connection, an
+   * unreachable host or network, or a connect timeout), but not after a TLS or proxy failure.
+   *
+   * @param inputFile File to import; its name, including the extension, is sent as the file name.
+   * @param options Options for the import (display name, content type, timeout, extra body
+   *     parameters), or <code>null</code>.
+   * @return {@link ExampleDocumentJob} object for the completed import; it carries the ID of the
+   *     new example document.
+   * @throws IllegalArgumentException If the input file does not exist.
+   * @throws NullPointerException If inputFile is <code>null</code>; checked before any request, not
+   *     wrapped.
+   * @throws InterruptedException If the thread is interrupted during execution of this function.
+   * @throws ExampleDocumentJobException If the input file cannot be read, the timeout is exceeded,
+   *     the import fails, or any error occurs while communicating with the DeepL API.
+   */
+  public ExampleDocumentJob importExampleDocumentFromFilepath(
+      File inputFile, @Nullable ImportExampleDocumentOptions options)
+      throws ExampleDocumentJobException, InterruptedException {
+    byte[] fileContent = readExampleDocumentFile(inputFile);
+    return importExampleDocumentFromFilepath(fileContent, inputFile.getName(), options);
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#importExampleDocumentFromFilepath(File,
+   * ImportExampleDocumentOptions)} but with default options.
+   *
+   * @see DeepLClient#importExampleDocumentFromFilepath(File, ImportExampleDocumentOptions)
+   */
+  public ExampleDocumentJob importExampleDocumentFromFilepath(File inputFile)
+      throws ExampleDocumentJobException, InterruptedException {
+    return importExampleDocumentFromFilepath(inputFile, (ImportExampleDocumentOptions) null);
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#importExampleDocumentFromFilepath(File,
+   * ImportExampleDocumentOptions)} but takes the file content and its name.
+   *
+   * @param fileContent Content of the file to import.
+   * @param fileName Name of the file including its extension, for example "newsletter.txt".
+   * @param options Options for the import, or <code>null</code>.
+   * @see DeepLClient#importExampleDocumentFromFilepath(File, ImportExampleDocumentOptions)
+   * @throws NullPointerException If fileContent or fileName is <code>null</code>; checked before
+   *     any request, not wrapped.
+   */
+  public ExampleDocumentJob importExampleDocumentFromFilepath(
+      byte[] fileContent, String fileName, @Nullable ImportExampleDocumentOptions options)
+      throws ExampleDocumentJobException, InterruptedException {
+    Objects.requireNonNull(fileContent, "fileContent");
+    Objects.requireNonNull(fileName, "fileName");
+    CreateExampleDocumentImportOptions createOptions = new CreateExampleDocumentImportOptions();
+    String contentType = EXAMPLE_DOCUMENT_FILE_CONTENT_TYPE;
+    Duration timeout = null;
+    if (options != null) {
+      createOptions
+          .setContentType(options.getContentType())
+          .setDisplayName(options.getDisplayName())
+          .setExtraBodyParameters(options.getExtraBodyParameters());
+      if (options.getContentType() != null) {
+        contentType = options.getContentType();
+      }
+      timeout = options.getTimeout();
+    }
+    String jobId = null;
+    ExampleDocumentJob[] lastJob = new ExampleDocumentJob[1];
+    try {
+      ExampleDocumentImport exampleDocumentImport =
+          createExampleDocumentImport(fileName, fileContent.length, createOptions);
+      jobId = exampleDocumentImport.getJobId();
+      uploadExampleDocumentFile(exampleDocumentImport, fileContent, contentType);
+      return waitTrackingLastExampleDocumentJob(jobId, timeout, lastJob);
+    } catch (InterruptedException exception) {
+      throw exception;
+    } catch (Exception exception) {
+      throw exampleDocumentJobError(exception, jobId, lastJob[0]);
+    }
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#importExampleDocumentFromFilepath(byte[], String,
+   * ImportExampleDocumentOptions)} but with default options.
+   *
+   * @see DeepLClient#importExampleDocumentFromFilepath(byte[], String,
+   *     ImportExampleDocumentOptions)
+   */
+  public ExampleDocumentJob importExampleDocumentFromFilepath(byte[] fileContent, String fileName)
+      throws ExampleDocumentJobException, InterruptedException {
+    return importExampleDocumentFromFilepath(fileContent, fileName, null);
+  }
+
+  /**
+   * Retrieves the status of the example document import job with the specified ID.
+   *
+   * @param jobId ID of the job to query.
+   * @return {@link ExampleDocumentJob} object with the current status of the job.
+   * @throws NotFoundException If no job with the given ID is found.
+   * @throws InterruptedException If the thread is interrupted during execution of this function.
+   * @throws DeepLException If any error occurs while communicating with the DeepL API.
+   */
+  public ExampleDocumentJob getExampleDocumentJob(String jobId)
+      throws DeepLException, InterruptedException, NotFoundException {
+    String relativeUrl = exampleDocumentJobPath(jobId);
+    HttpResponse response = httpClientWrapper.sendGetRequestWithBackoff(relativeUrl);
+    checkResponse(response, false);
+    return jsonParser.parseExampleDocumentJob(response.getBody());
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#getExampleDocumentJob(String)} but accepts an {@link
+   * ExampleDocumentJob} object.
+   *
+   * @see DeepLClient#getExampleDocumentJob(String)
+   */
+  public ExampleDocumentJob getExampleDocumentJob(ExampleDocumentJob job)
+      throws DeepLException, InterruptedException, NotFoundException {
+    return getExampleDocumentJob(exampleDocumentJobId(job));
+  }
+
+  /**
+   * Polls the example document job with the specified ID until it completes, sleeping between
+   * requests, and returns the completed job. A status not known to this version of the library
+   * counts as in progress, so waiting continues.
+   *
+   * <p>Note that an import job keeps reporting {@link
+   * ExampleDocumentJobResult.Status#AwaitingInput} for a while after its file has been uploaded,
+   * because the API detects the upload asynchronously. That status is therefore polled through like
+   * any other non-terminal one. A job whose file is never uploaded does not finish on its own, so
+   * use {@link DeepLClient#waitUntilExampleDocumentJobDone(String, Duration)} to pass a timeout
+   * when that is a possibility.
+   *
+   * @param jobId ID of the job to wait for.
+   * @return {@link ExampleDocumentJob} object with the status of the finished job.
+   * @throws InterruptedException If the thread is interrupted during execution of this function.
+   * @throws DeepLException If the job failed or expired, or any error occurs while communicating
+   *     with the DeepL API.
+   */
+  public ExampleDocumentJob waitUntilExampleDocumentJobDone(String jobId)
+      throws DeepLException, InterruptedException {
+    return waitUntilExampleDocumentJobDone(jobId, null);
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#waitUntilExampleDocumentJobDone(String)} but gives up
+   * after the specified timeout.
+   *
+   * @param jobId ID of the job to wait for.
+   * @param timeout Maximum time to wait before throwing, or <code>null</code> to wait indefinitely.
+   *     The job status is polled every 5 seconds; the last wait is cut short at the timeout.
+   * @return {@link ExampleDocumentJob} object with the status of the finished job.
+   * @throws InterruptedException If the thread is interrupted during execution of this function.
+   * @throws DeepLException If the timeout is exceeded, the job failed or expired, or any error
+   *     occurs while communicating with the DeepL API.
+   * @see DeepLClient#waitUntilExampleDocumentJobDone(String)
+   */
+  public ExampleDocumentJob waitUntilExampleDocumentJobDone(
+      String jobId, @Nullable Duration timeout) throws DeepLException, InterruptedException {
+    Long timeoutNanos = null;
+    if (timeout != null) {
+      try {
+        timeoutNanos = timeout.toNanos();
+      } catch (ArithmeticException exception) {
+        // Longer than about 292 years: treated as no limit.
+      }
+    }
+    long deadline = timeoutNanos != null ? System.nanoTime() + timeoutNanos : 0;
+    ExampleDocumentJob job = recordFetchedExampleDocumentJob(getExampleDocumentJob(jobId));
+    while (!job.done() && job.ok()) {
+      // The API always returns exactly one result; an empty list would never reach a terminal
+      // status and the no-timeout overload would poll forever.
+      if (job.getResults().isEmpty()) {
+        throw new DeepLException("Example document job " + jobId + " returned no results");
+      }
+      long sleepMillis = TRANSLATION_MEMORY_JOB_POLL_INTERVAL_MILLIS;
+      if (timeoutNanos != null) {
+        long remainingMillis = (deadline - System.nanoTime()) / 1_000_000;
+        if (remainingMillis <= 0) {
+          throw new DeepLException(
+              String.format(
+                  "Manual timeout of %ds exceeded for example document job", timeout.getSeconds()));
+        }
+        sleepMillis = Math.min(sleepMillis, remainingMillis);
+      }
+      Thread.sleep(sleepMillis);
+      job = recordFetchedExampleDocumentJob(getExampleDocumentJob(jobId));
+    }
+    if (!job.ok()) {
+      ExampleDocumentJobResult result = job.getResult();
+      String message =
+          (result != null && result.getErrorMessage() != null)
+              ? result.getErrorMessage()
+              : "Unknown error";
+      throw new DeepLException(message);
+    }
+    return job;
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#waitUntilExampleDocumentJobDone(String)} but accepts
+   * an {@link ExampleDocumentJob} object.
+   *
+   * @see DeepLClient#waitUntilExampleDocumentJobDone(String)
+   */
+  public ExampleDocumentJob waitUntilExampleDocumentJobDone(ExampleDocumentJob job)
+      throws DeepLException, InterruptedException {
+    return waitUntilExampleDocumentJobDone(exampleDocumentJobId(job), null);
+  }
+
+  /**
+   * Functions the same as {@link DeepLClient#waitUntilExampleDocumentJobDone(String, Duration)} but
+   * accepts an {@link ExampleDocumentJob} object.
+   *
+   * @see DeepLClient#waitUntilExampleDocumentJobDone(String, Duration)
+   */
+  public ExampleDocumentJob waitUntilExampleDocumentJobDone(
+      ExampleDocumentJob job, @Nullable Duration timeout)
+      throws DeepLException, InterruptedException {
+    return waitUntilExampleDocumentJobDone(exampleDocumentJobId(job), timeout);
+  }
+
+  /** Extracts the ID of the given example document. */
+  private static String exampleDocumentId(ExampleDocumentInfo exampleDocument) {
+    return idOf("exampleDocument", exampleDocument, ExampleDocumentInfo::getExampleDocumentId);
+  }
+
+  /** Validates the example document ID and builds its URL path with the ID escaped. */
+  private String exampleDocumentPath(String exampleDocumentId) throws DeepLException {
+    validateParameter("exampleDocumentId", exampleDocumentId);
+    try {
+      return "/v3/example_documents/" + ApiClientHelper.encodeQueryComponent(exampleDocumentId);
+    } catch (UnsupportedEncodingException exception) {
+      throw new DeepLException("Error while URL-encoding request", exception);
+    }
+  }
+
+  /** Validates the example document job ID and builds its URL path with the ID escaped. */
+  private String exampleDocumentJobPath(String jobId) throws DeepLException {
+    validateParameter("jobId", jobId);
+    try {
+      return "/v3/example_documents/jobs/" + ApiClientHelper.encodeQueryComponent(jobId);
+    } catch (UnsupportedEncodingException exception) {
+      throw new DeepLException("Error while URL-encoding request", exception);
+    }
+  }
+
+  /** Extracts the ID of the given example document job. */
+  private static String exampleDocumentJobId(ExampleDocumentJob job) {
+    return idOf("job", job, ExampleDocumentJob::getJobId);
+  }
+
+  /** Reads a file for import; a missing file is an argument error, raised before any request. */
+  private static byte[] readExampleDocumentFile(File inputFile) throws ExampleDocumentJobException {
+    Objects.requireNonNull(inputFile, "inputFile");
+    if (!inputFile.exists()) {
+      throw new IllegalArgumentException("inputFile must be an existing file");
+    }
+    try {
+      return Files.readAllBytes(inputFile.toPath());
+    } catch (IOException exception) {
+      throw exampleDocumentJobError(exception, null, null);
+    }
+  }
+
+  /** Wraps a failure of the example document file helper with the job ID and last job. */
+  private static ExampleDocumentJobException exampleDocumentJobError(
+      Exception exception, @Nullable String jobId, @Nullable ExampleDocumentJob job) {
+    return new ExampleDocumentJobException(exception.getMessage(), exception, jobId, job);
+  }
+
+  /** Waits for the file helper's job, keeping the last fetched job status in {@code lastJob[0]}. */
+  private ExampleDocumentJob waitTrackingLastExampleDocumentJob(
+      String jobId, @Nullable Duration timeout, ExampleDocumentJob[] lastJob)
+      throws DeepLException, InterruptedException {
+    ExampleDocumentJob[] previous = fetchedExampleDocumentJobSink.get();
+    fetchedExampleDocumentJobSink.set(lastJob);
+    try {
+      ExampleDocumentJob job = waitUntilExampleDocumentJobDone(jobId, timeout);
+      lastJob[0] = job;
+      return job;
+    } finally {
+      if (previous == null) {
+        fetchedExampleDocumentJobSink.remove();
+      } else {
+        fetchedExampleDocumentJobSink.set(previous);
+      }
+    }
+  }
+
+  /** Reports a fetched job status to a waiting file helper, if any. */
+  private ExampleDocumentJob recordFetchedExampleDocumentJob(ExampleDocumentJob job) {
+    ExampleDocumentJob[] sink = fetchedExampleDocumentJobSink.get();
+    if (sink != null) {
+      sink[0] = job;
+    }
+    return job;
   }
 
   /** Resolves the ID for the file helpers, which wrap every failure, argument errors included. */

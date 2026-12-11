@@ -229,8 +229,11 @@ a `TextTranslationOptions`, with the following setters:
       matching percentage, from 50 to 100; one threshold applies to all, so set
       it on the first entry or the same value on every entry. We recommend a
       minimum threshold of 75%.
-    - `setExampleDocumentIds()`: a list of example document IDs to use (up to
-      10), in the order they should be applied.
+    - `setExampleDocumentIds()`: example documents to use (up to 10), in the
+      order they should be applied, as a list of example document IDs or as one
+      or more `ExampleDocumentInfo` objects (as returned by
+      `listExampleDocuments()` or `getExampleDocument()`). An example document
+      object without ID throws `IllegalArgumentException`.
     - `setOnNoMatch()`: what happens to a text when a glossary in
       `setGlossaryIds()` has no dictionary for its language pair, as an
       `OnNoMatch` or a string: `OnNoMatch.FAIL` (`"fail"`, the API default)
@@ -1605,6 +1608,105 @@ class Example {  // Continuing class Example from above
                 "Hello, world!", null, "de", optionsFromInfo);
             System.out.println(resultFromInfo.getText());
         }
+    }
+}
+```
+
+### Example documents
+
+Example documents are reference texts that guide translations into their
+language. Only fully imported example documents exist as resources; their
+content cannot be retrieved.
+
+#### Importing an example document
+
+`importExampleDocumentFromFilepath()` imports a file as a new example document:
+it creates the import job, uploads the file, and waits for processing to
+finish. The file name, including its extension, is sent with the job; the
+extension decides how the file is read. The returned `ExampleDocumentJob`
+carries the ID of the new example document:
+
+```java
+class Example {  // Continuing class Example from above
+    public void importExampleDocumentExample() throws Exception {
+        ExampleDocumentJob job = client.importExampleDocumentFromFilepath(
+            new File("/path/to/newsletter.txt"),
+            new ImportExampleDocumentOptions()
+                .setDisplayName("Member newsletter")
+                .setTimeout(Duration.ofSeconds(300)));
+        System.out.println(String.format("Created example document %s",
+            job.getExampleDocumentId()));
+        // Passages that were not stored; a non-zero value is not a failure.
+        System.out.println(String.format("Skipped chunks: %s",
+            job.getResult().getSkippedChunkCount()));
+    }
+}
+```
+
+`ImportExampleDocumentOptions` groups the import options: `setDisplayName()`
+(defaults to the file name), `setContentType()` (declared on the job and sent
+with the upload; by default it is not declared and the file is uploaded as
+`application/octet-stream`), `setTimeout()` (by default the import is awaited
+indefinitely; the job status is polled every 5 seconds) and
+`setExtraBodyParameters()`. An overload takes the file content as a `byte[]`
+and the file name instead of a `File`.
+
+A missing input file throws `IllegalArgumentException`, and a `null` file,
+content or file name a `NullPointerException`, before any request is sent and
+not wrapped. Every other failure, including an unreadable or empty file, an API
+error, a failed job or an exceeded timeout, throws an
+`ExampleDocumentJobException` with the underlying error as its cause. Once the
+import job was created, its `getJobId()` returns the job ID; once the job status
+was fetched, `getJob()` returns the last fetched `ExampleDocumentJob`.
+
+The steps are also available separately: `createExampleDocumentImport()` creates
+the job (with `CreateExampleDocumentImportOptions` for the content type, display
+name and extra body parameters) and returns an `ExampleDocumentImport` with the
+job ID and upload URL; `uploadExampleDocumentFile()` uploads the file to that
+pre-signed URL without your authentication key; `getExampleDocumentJob()` returns
+the job status and `waitUntilExampleDocumentJobDone()` polls until it completed.
+`ExampleDocumentJob.getStatus()` returns `null` for a status this version does
+not know; `getStatusString()` returns it as sent. `done()` is `true` once the job
+completed, and `ok()` is `false` if it failed or expired.
+
+#### Listing, retrieving and deleting example documents
+
+`listExampleDocuments()` returns one page of example documents, newest first,
+with optional `page` (0-indexed) and `pageSize` parameters.
+`getExampleDocument()` and `deleteExampleDocument()` accept either an example
+document ID or an `ExampleDocumentInfo` object. Deleting an example document
+that was already deleted succeeds.
+
+```java
+class Example {  // Continuing class Example from above
+    public void manageExampleDocumentsExample() throws Exception {
+        for (ExampleDocumentInfo document : client.listExampleDocuments()) {
+            System.out.println(String.format("%s (%s, %s)",
+                document.getName(), document.getExampleDocumentId(),
+                document.getSourceLanguage()));
+        }
+        ExampleDocumentInfo document = client.getExampleDocument("YOUR_DOCUMENT_ID");
+        client.deleteExampleDocument(document);
+    }
+}
+```
+
+#### Using example documents in translations
+
+Set the `exampleDocumentIds` of the customizations to example document IDs or
+`ExampleDocumentInfo` objects. An example document applies to translations into
+its `getSourceLanguage()`:
+
+```java
+class Example {  // Continuing class Example from above
+    public void usingExampleDocumentExample() throws Exception {
+        ExampleDocumentInfo document = client.getExampleDocument("YOUR_DOCUMENT_ID");
+        TextResult result = client.translateText(
+            "Dear members, welcome to our newsletter.", null,
+            document.getSourceLanguage(),
+            new TextTranslationOptions().setCustomizations(
+                new TranslationCustomizations().setExampleDocumentIds(document)));
+        System.out.println(result.getText());
     }
 }
 ```

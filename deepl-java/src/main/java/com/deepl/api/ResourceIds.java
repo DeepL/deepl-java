@@ -59,4 +59,20 @@ final class ResourceIds {
     Objects.requireNonNull(glossary, "glossaryIds");
     return ofObject("glossary", glossary.getGlossaryId());
   }
+
+  /** The IDs of the given example documents, each of which must have one. */
+  static List<String> ofExampleDocuments(ExampleDocumentInfo first, ExampleDocumentInfo[] more) {
+    Objects.requireNonNull(more, "exampleDocumentIds");
+    List<String> ids = new ArrayList<>();
+    ids.add(ofExampleDocument(first));
+    for (ExampleDocumentInfo exampleDocument : more) {
+      ids.add(ofExampleDocument(exampleDocument));
+    }
+    return ids;
+  }
+
+  private static String ofExampleDocument(ExampleDocumentInfo exampleDocument) {
+    Objects.requireNonNull(exampleDocument, "exampleDocumentIds");
+    return ofObject("exampleDocument", exampleDocument.getExampleDocumentId());
+  }
 }
