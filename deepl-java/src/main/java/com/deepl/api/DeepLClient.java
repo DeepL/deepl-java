@@ -1159,12 +1159,28 @@ public class DeepLClient {
       if (options.getTranslationMemoryId() != null) {
         params.put("translation_memory_id", options.getTranslationMemoryId());
       }
+      List<String> translationMemoryIds = options.getTranslationMemoryIds();
+      boolean hasTranslationMemoryIds =
+          translationMemoryIds != null && !translationMemoryIds.isEmpty();
+      if (hasTranslationMemoryIds) {
+        params.put("translation_memory_ids", new ArrayList<>(translationMemoryIds));
+      }
       if (options.getTranslationMemoryThreshold() != null) {
-        if (options.getTranslationMemoryId() == null) {
+        if (options.getTranslationMemoryId() == null && !hasTranslationMemoryIds) {
           throw new IllegalArgumentException(
-              "translationMemoryThreshold requires translationMemoryId");
+              "translationMemoryThreshold requires translationMemoryId or translationMemoryIds");
         }
         params.put("translation_memory_threshold", options.getTranslationMemoryThreshold());
+      }
+      List<String> customInstructions = options.getCustomInstructions();
+      if (customInstructions != null && !customInstructions.isEmpty()) {
+        // Sent as a JSON array, as an instruction may contain a comma (not comma-joined).
+        params.put(
+            "custom_instructions",
+            new GsonBuilder()
+                .disableHtmlEscaping()
+                .create()
+                .toJson(toList("customInstructions", customInstructions)));
       }
       if (options.getOutputFormat() != null) {
         params.put("output_format", options.getOutputFormat());

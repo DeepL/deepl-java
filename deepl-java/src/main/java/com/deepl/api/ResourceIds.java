@@ -32,13 +32,17 @@ final class ResourceIds {
    * A copy of the glossary IDs: null leaves the option unset, a null or empty entry is rejected.
    */
   static @Nullable List<String> list(@Nullable List<String> ids) {
+    return list("glossaryIds", ids);
+  }
+
+  static @Nullable List<String> list(String name, @Nullable List<String> ids) {
     if (ids == null) {
       return null;
     }
     for (String id : ids) {
-      Objects.requireNonNull(id, "glossaryIds");
+      Objects.requireNonNull(id, name);
       if (id.isEmpty()) {
-        throw new IllegalArgumentException("glossaryIds must not contain an empty ID");
+        throw new IllegalArgumentException(name + " must not contain an empty ID");
       }
     }
     return new ArrayList<>(ids);

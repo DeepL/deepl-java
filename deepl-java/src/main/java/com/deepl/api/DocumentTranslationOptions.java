@@ -29,7 +29,9 @@ public class DocumentTranslationOptions extends BaseRequestOptions {
   private String styleId;
   private String styleProfileId;
   private String translationMemoryId;
+  private @Nullable List<String> translationMemoryIds;
   private Integer translationMemoryThreshold;
+  private @Nullable List<String> customInstructions;
   private String outputFormat;
   private @Nullable Boolean enableWatermark;
   private @Nullable String filename;
@@ -169,7 +171,7 @@ public class DocumentTranslationOptions extends BaseRequestOptions {
    * glossaries, style rules and translation memories through one ID; components that do not fit the
    * language pair are left out. By default, this value is <code>null</code> and no style profile is
    * used. The API rejects combining a style profile with glossaries, a style rule, a translation
-   * memory or a translation memory threshold.
+   * memory, a translation memory threshold or custom instructions.
    *
    * @throws IllegalArgumentException If <code>styleProfileId</code> is empty; <code>null</code>
    *     leaves the option unset.
@@ -221,9 +223,70 @@ public class DocumentTranslationOptions extends BaseRequestOptions {
   }
 
   /**
-   * Sets the threshold for translation memory matches. By default, this value is <code>null</code>
-   * and the API default threshold is used. Note: a translation memory must also be set via {@link
-   * #setTranslationMemory}, otherwise an error will be thrown at translation time.
+   * Sets the IDs of up to 5 translation memories to use with the translation. Each segment is
+   * compared against all of them and the best match is applied; the order of the list does not set
+   * a priority. The API leaves out translation memories it cannot use, for example ones for another
+   * language pair, without an error. By default, this value is <code>null</code> and no translation
+   * memories are used; an empty list is not sent either. The API rejects combining this option with
+   * {@link #setTranslationMemory} or a style profile.
+   *
+   * @throws IllegalArgumentException If an entry is empty.
+   * @throws NullPointerException If an entry is <code>null</code>.
+   */
+  public DocumentTranslationOptions setTranslationMemoryIds(
+      @Nullable List<String> translationMemoryIds) {
+    this.translationMemoryIds = ResourceIds.list("translationMemoryIds", translationMemoryIds);
+    return this;
+  }
+
+  /**
+   * Sets the IDs of up to 5 translation memories to use with the translation. See {@link
+   * #setTranslationMemoryIds(List)}.
+   *
+   * @throws IllegalArgumentException If an entry is empty.
+   * @throws NullPointerException If an entry is <code>null</code>.
+   */
+  public DocumentTranslationOptions setTranslationMemoryIds(String... translationMemoryIds) {
+    this.translationMemoryIds =
+        ResourceIds.list(
+            "translationMemoryIds",
+            translationMemoryIds == null ? null : Arrays.asList(translationMemoryIds));
+    return this;
+  }
+
+  /**
+   * Sets up to 5 translation memories to use with the translation. See {@link
+   * #setTranslationMemoryIds(List)}.
+   *
+   * @throws IllegalArgumentException If a translation memory has no ID.
+   * @throws NullPointerException If an entry or the array of further entries is <code>null</code>.
+   */
+  public DocumentTranslationOptions setTranslationMemoryIds(
+      TranslationMemoryInfo first, TranslationMemoryInfo... more) {
+    Objects.requireNonNull(more, "translationMemoryIds");
+    // The separate first parameter keeps the zero-argument call on String...
+    List<String> ids = new ArrayList<>();
+    ids.add(translationMemoryIdOf(first));
+    for (TranslationMemoryInfo translationMemory : more) {
+      ids.add(translationMemoryIdOf(translationMemory));
+    }
+    this.translationMemoryIds = ids;
+    return this;
+  }
+
+  private static String translationMemoryIdOf(TranslationMemoryInfo translationMemory) {
+    Objects.requireNonNull(translationMemory, "translationMemoryIds");
+    return ResourceIds.ofObject("translationMemory", translationMemory.getTranslationMemoryId());
+  }
+
+  /**
+   * Sets the threshold for translation memory matches, from 0 to 100. By default, this value is
+   * <code>null</code> and the API default threshold is used. It applies to the translation memory
+   * set with {@link #setTranslationMemory} or to every one set with {@link
+   * #setTranslationMemoryIds(List)}; without either, translating throws an {@link
+   * IllegalArgumentException} before any request is sent.
+   *
+   * @throws IllegalArgumentException If the threshold is outside 0 to 100.
    */
   public DocumentTranslationOptions setTranslationMemoryThreshold(
       Integer translationMemoryThreshold) {
@@ -232,6 +295,20 @@ public class DocumentTranslationOptions extends BaseRequestOptions {
       throw new IllegalArgumentException("translationMemoryThreshold must be between 0 and 100");
     }
     this.translationMemoryThreshold = translationMemoryThreshold;
+    return this;
+  }
+
+  /**
+   * Sets custom instructions to influence the translation, for example <code>"Use a friendly,
+   * diplomatic tone"</code>. The API accepts up to 10 instructions of at most 300 characters each,
+   * and rejects combining them with a style profile. By default, this value is <code>null</code>
+   * and no custom instructions are used; an empty list is not sent either. A <code>null</code>
+   * entry throws a {@link NullPointerException} when the request is built, before it is sent.
+   */
+  public DocumentTranslationOptions setCustomInstructions(
+      @Nullable List<String> customInstructions) {
+    this.customInstructions =
+        customInstructions == null ? null : new ArrayList<>(customInstructions);
     return this;
   }
 
@@ -315,9 +392,19 @@ public class DocumentTranslationOptions extends BaseRequestOptions {
     return translationMemoryId;
   }
 
+  /** Gets the current list of translation memory IDs. */
+  public @Nullable List<String> getTranslationMemoryIds() {
+    return translationMemoryIds;
+  }
+
   /** Gets the current translation memory threshold. */
   public Integer getTranslationMemoryThreshold() {
     return translationMemoryThreshold;
+  }
+
+  /** Gets the current custom instructions. */
+  public @Nullable List<String> getCustomInstructions() {
+    return customInstructions;
   }
 
   /** Gets the current output format. */

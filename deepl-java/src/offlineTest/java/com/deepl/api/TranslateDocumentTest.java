@@ -1141,4 +1141,168 @@ class TranslateDocumentTest {
     assertFalse(thrown.getShouldRetry());
     wm.verify(1, postRequestedFor(urlEqualTo("/v2/document")));
   }
+
+  private static final List<String> INSTRUCTIONS =
+      Arrays.asList("Use a friendly, diplomatic tone", "Schreibe \"förmlich\", bitte");
+
+  private String singlePartValue(String path, String name) {
+    List<String> values = new ArrayList<>();
+    for (ServeEvent event : wm.getAllServeEvents()) {
+      if (!event.getRequest().getUrl().equals(path)) {
+        continue;
+      }
+      for (Request.Part part : event.getRequest().getParts()) {
+        if (part.getName().equals(name)) {
+          values.add(new String(part.getBody().asBytes(), StandardCharsets.UTF_8));
+        }
+      }
+    }
+    assertEquals(1, values.size(), "Parts named " + name);
+    return values.get(0);
+  }
+
+  private void assertSentInstructions(List<String> expected) {
+    String json = singlePartValue("/v2/document", "custom_instructions");
+    assertEquals(expected, com.github.tomakehurst.wiremock.common.Json.read(json, List.class));
+  }
+
+  @Test
+  void sendsTranslationMemoryIdsAndCustomInstructions() throws Exception {
+    File input = writeInput("example.txt", "a");
+    expectUpload(
+        "/v2/document",
+        "example.txt",
+        "a".getBytes(StandardCharsets.UTF_8),
+        fields("target_lang", "de", "translation_memory_ids", "tm1,tm2"));
+    DocumentTranslationOptions options =
+        new DocumentTranslationOptions()
+            .setTranslationMemoryIds(Arrays.asList("tm1", "tm2"))
+            .setCustomInstructions(INSTRUCTIONS);
+    client.translateDocumentUpload(input, null, "de", options);
+    assertPartNames(
+        "/v2/document", "file", "target_lang", "translation_memory_ids", "custom_instructions");
+    assertEquals("tm1,tm2", singlePartValue("/v2/document", "translation_memory_ids"));
+    assertSentInstructions(INSTRUCTIONS);
+  }
+
+  @Test
+  void sendsTranslationMemoryIdsAndCustomInstructionsWhenTranslatingAFile() throws Exception {
+    File input = writeInput("example.txt", "a");
+    File output = tempDir.resolve("out.txt").toFile();
+    expectUpload(
+        "/v2/document",
+        "example.txt",
+        "a".getBytes(StandardCharsets.UTF_8),
+        fields("target_lang", "de", "translation_memory_ids", "tm1,tm2"));
+    wm.stubFor(post("/v2/document/D1").willReturn(okJson(DONE)));
+    wm.stubFor(
+        post("/v2/document/D1/result").willReturn(aResponse().withStatus(200).withBody("b")));
+    client.translateDocument(
+        input,
+        output,
+        null,
+        "de",
+        new DocumentTranslationOptions()
+            .setTranslationMemoryIds("tm1", "tm2")
+            .setCustomInstructions(INSTRUCTIONS));
+    assertPartNames(
+        "/v2/document", "file", "target_lang", "translation_memory_ids", "custom_instructions");
+    assertSentInstructions(INSTRUCTIONS);
+  }
+
+  @Test
+  void sendsTheIdsOfTranslationMemoryObjectsGivenToSetTranslationMemoryIds() throws Exception {
+    File input = writeInput("example.txt", "a");
+    TranslationMemoryInfo first =
+        new TranslationMemoryInfo("tm1", "n", "en", Arrays.asList("de"), 1);
+    TranslationMemoryInfo second =
+        new TranslationMemoryInfo("tm2", "n", "en", Arrays.asList("de"), 1);
+    expectUpload(
+        "/v2/document",
+        "example.txt",
+        "a".getBytes(StandardCharsets.UTF_8),
+        fields("target_lang", "de", "translation_memory_ids", "tm1,tm2"));
+    client.translateDocumentUpload(
+        input, null, "de", new DocumentTranslationOptions().setTranslationMemoryIds(first, second));
+    assertPartNames("/v2/document", "file", "target_lang", "translation_memory_ids");
+    assertEquals("tm1,tm2", singlePartValue("/v2/document", "translation_memory_ids"));
+  }
+
+  @Test
+  void sendsTheThresholdWithOnlyTranslationMemoryIds() throws Exception {
+    File input = writeInput("example.txt", "a");
+    expectUpload(
+        "/v2/document",
+        "example.txt",
+        "a".getBytes(StandardCharsets.UTF_8),
+        fields(
+            "target_lang",
+            "de",
+            "translation_memory_ids",
+            "tm1,tm2",
+            "translation_memory_threshold",
+            "90"));
+    client.translateDocumentUpload(
+        input,
+        null,
+        "de",
+        new DocumentTranslationOptions()
+            .setTranslationMemoryIds("tm1", "tm2")
+            .setTranslationMemoryThreshold(90));
+    assertPartNames(
+        "/v2/document",
+        "file",
+        "target_lang",
+        "translation_memory_ids",
+        "translation_memory_threshold");
+  }
+
+  @Test
+  void omitsEmptyTranslationMemoryIdsAndCustomInstructions() throws Exception {
+    File input = writeInput("example.txt", "a");
+    expectUpload(
+        "/v2/document",
+        "example.txt",
+        "a".getBytes(StandardCharsets.UTF_8),
+        fields("target_lang", "de"));
+    client.translateDocumentUpload(
+        input,
+        null,
+        "de",
+        new DocumentTranslationOptions()
+            .setTranslationMemoryIds(new ArrayList<>())
+            .setCustomInstructions(new ArrayList<>()));
+    assertPartNames("/v2/document", "file", "target_lang");
+  }
+
+  @Test
+  void rejectsAThresholdWithEmptyTranslationMemoryIds() throws Exception {
+    File input = writeInput("example.txt", "a");
+    DocumentTranslationOptions options =
+        new DocumentTranslationOptions()
+            .setTranslationMemoryIds(new ArrayList<>())
+            .setTranslationMemoryThreshold(90);
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> client.translateDocumentUpload(input, null, "de", options));
+    assertTrue(wm.getAllServeEvents().isEmpty());
+  }
+
+  @Test
+  void throwsNullPointerExceptionForANullTranslationMemoryIdsOrCustomInstructionsEntry()
+      throws Exception {
+    File input = writeInput("example.txt", "a");
+    assertThrows(
+        NullPointerException.class,
+        () -> new DocumentTranslationOptions().setTranslationMemoryIds(Arrays.asList("tm1", null)));
+    assertThrows(
+        NullPointerException.class,
+        () -> new DocumentTranslationOptions().setTranslationMemoryIds("tm1", null));
+    DocumentTranslationOptions options =
+        new DocumentTranslationOptions().setCustomInstructions(Arrays.asList("a", null));
+    assertThrows(
+        NullPointerException.class,
+        () -> client.translateDocumentUpload(input, null, "de", options));
+    assertTrue(wm.getAllServeEvents().isEmpty());
+  }
 }

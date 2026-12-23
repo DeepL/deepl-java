@@ -488,14 +488,33 @@ arguments, `translateDocument()` accepts an optional
 - `setStyleRule()`: specifies a style rule to use, as a style rule ID or a
   `StyleRuleInfo` object.
 - `setStyleProfile()`: same as
-  in [Text translation options](#text-translation-options). An unknown style
+  in [Text translation options](#text-translation-options). The API rejects
+  combining it with glossaries, a style rule, translation memories, a
+  translation memory threshold or custom instructions. An unknown style
   profile is not rejected at upload; the document status reports an error and
   a `DocumentTranslationException` is thrown with the message
   `Style profile not found.`
 - `setTranslationMemory()`: specifies a translation memory to use, as a
   translation memory ID or a `TranslationMemoryInfo` object.
-    - `setTranslationMemoryThreshold()` accepts an integer from 0 to 100 to
-      control the minimum matching percentage for translation memory matches.
+- `setTranslationMemoryIds()`: specifies up to 5 translation memories to use,
+  as translation memory IDs or `TranslationMemoryInfo` objects. Each segment
+  is compared against all of them and the best match is applied; the order
+  does not set a priority. The API leaves out translation memories it cannot
+  use, for example ones for another language pair, without an error. An empty
+  list is not sent. An empty entry, or an object without ID, throws
+  `IllegalArgumentException`; a `null` entry throws `NullPointerException`.
+  The API rejects combining it with `setTranslationMemory()` or
+  `setStyleProfile()`.
+- `setTranslationMemoryThreshold()` accepts an integer from 0 to 100 to
+  control the minimum matching percentage for translation memory matches. It
+  applies to the translation memory of `setTranslationMemory()` or to every
+  one of `setTranslationMemoryIds()`; without either, translating throws
+  `IllegalArgumentException` before any request.
+- `setCustomInstructions()`: a list of instructions to customize the
+  translation, for example `"Use a friendly, diplomatic tone"`. The API
+  accepts up to 10 instructions of at most 300 characters each, and rejects
+  combining them with `setStyleProfile()`. An empty list is not sent; a `null`
+  entry throws `NullPointerException` before any request.
 - `setFilename()`: the file name sent with the upload, for example
   `report.docx`; its extension determines the document type. Used in place of
   the input file's name and of the `fileName` argument of the stream overloads.
@@ -1599,7 +1618,9 @@ class Example {  // Continuing class Example from above
 #### Using a translation memory in translations
 
 You can use translation memories for text translation by setting the
-`translationMemories` of the customizations:
+`translationMemories` of the customizations (for document translation, see
+`setTranslationMemoryIds()` in
+[Document translation options](#document-translation-options)):
 
 ```java
 class Example {  // Continuing class Example from above
