@@ -5,6 +5,29 @@
   extends: [
     "local>deepl-org/deepl/backend/oss-client-libs/ci-libs-for-client-libraries:renovate-client-libraries.json5",
   ],
+  // The built-in gradle-wrapper manager updates the checksum only by running
+  // ./gradlew, which our bot does not allow; the regex manager below does both.
+  "gradle-wrapper": { enabled: false },
+  customDatasources: {
+    "gradle-distribution": {
+      defaultRegistryUrlTemplate: "https://services.gradle.org/versions/all",
+      transformTemplates: [
+        '{"releases": [$[snapshot = false and nightly = false and releaseNightly = false and broken = false and rcFor = "" and milestoneFor = ""].{"version": version, "digest": checksum, "releaseTimestamp": $substring(buildTime, 0, 4) & "-" & $substring(buildTime, 4, 2) & "-" & $substring(buildTime, 6, 2) & "T" & $substring(buildTime, 8, 2) & ":" & $substring(buildTime, 10, 2) & ":" & $substring(buildTime, 12, 2) & $substring(buildTime, 14, 3) & ":" & $substring(buildTime, 17, 2)}]}',
+      ],
+    },
+  },
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: ["/(^|/)gradle-wrapper\\.properties$/"],
+      matchStrings: [
+        "distributionSha256Sum=(?<currentDigest>[a-f0-9]{64})\\s+distributionUrl=https\\\\?://services\\.gradle\\.org/distributions/gradle-(?<currentValue>[\\d.]+)-bin\\.zip",
+      ],
+      depNameTemplate: "gradle",
+      datasourceTemplate: "custom.gradle-distribution",
+      versioningTemplate: "gradle",
+    },
+  ],
   packageRules: [
     {
       description: "Build and test-suite tools are not in the published POM, so their updates release nothing",
