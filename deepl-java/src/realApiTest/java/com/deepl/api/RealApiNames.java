@@ -17,7 +17,7 @@ final class RealApiNames {
 
   /** Returns a name such as sdktest-java-202610151530-k3f9qz-glossary, unique to this run. */
   static String getUniqueName(String label) {
-    return "sdktest-java-" + RUN_ID + "-" + label;
+    return QuotaRetry.NAME_PREFIX + RUN_ID + "-" + label;
   }
 
   private static String createRunId() {

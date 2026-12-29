@@ -196,6 +196,9 @@ test_offline_manual:
   variables:
     KUBERNETES_MEMORY_LIMIT: 8Gi
   image: eclipse-temurin:21-alpine
+  # Leaves room for the tests that wait up to 3 minutes each while the shared account is at its
+  # limit of stored items.
+  timeout: 30m
   script:
     - ./gradlew realApiTest
   artifacts:

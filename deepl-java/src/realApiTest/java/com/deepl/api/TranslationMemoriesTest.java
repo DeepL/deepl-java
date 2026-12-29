@@ -24,7 +24,7 @@ class TranslationMemoriesTest {
   @TempDir Path tempDir;
 
   @Test
-  @Timeout(value = 300, unit = TimeUnit.SECONDS)
+  @Timeout(value = 600, unit = TimeUnit.SECONDS)
   void sendsTheTranslationMemoryRequestsImportGetListSegmentsExportAndDelete() throws Exception {
     DeepLClient client = RealApiClient.createClient();
     String name = RealApiNames.getUniqueName("translation-memory");
@@ -32,7 +32,9 @@ class TranslationMemoriesTest {
     String translationMemoryId = null;
     try {
       TranslationMemoryJob importJob =
-          client.importTranslationMemoryFromFilepath(tmx, name, JOB_TIMEOUT);
+          QuotaRetry.retryWhileQuotaExceeded(
+              () -> client.importTranslationMemoryFromFilepath(tmx, name, JOB_TIMEOUT),
+              () -> QuotaRetry.deleteStaleTranslationMemories(client));
       translationMemoryId = importJob.getResult().getTranslationMemoryId();
       assertEquals(TranslationMemoryJob.Operation.Import, importJob.getOperation());
       assertEquals(TranslationMemoryJobResult.Status.Completed, importJob.getStatus());

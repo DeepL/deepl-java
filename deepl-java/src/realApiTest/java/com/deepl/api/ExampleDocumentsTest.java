@@ -22,7 +22,7 @@ class ExampleDocumentsTest {
   @TempDir Path tempDir;
 
   @Test
-  @Timeout(value = 300, unit = TimeUnit.SECONDS)
+  @Timeout(value = 600, unit = TimeUnit.SECONDS)
   void sendsTheExampleDocumentRequestsImportGetListAndDelete() throws Exception {
     DeepLClient client = RealApiClient.createClient();
     String name = RealApiNames.getUniqueName("example-document");
@@ -34,9 +34,14 @@ class ExampleDocumentsTest {
     String exampleDocumentId = null;
     try {
       ExampleDocumentJob job =
-          client.importExampleDocumentFromFilepath(
-              file,
-              new ImportExampleDocumentOptions().setDisplayName(name).setTimeout(JOB_TIMEOUT));
+          QuotaRetry.retryWhileQuotaExceeded(
+              () ->
+                  client.importExampleDocumentFromFilepath(
+                      file,
+                      new ImportExampleDocumentOptions()
+                          .setDisplayName(name)
+                          .setTimeout(JOB_TIMEOUT)),
+              () -> QuotaRetry.deleteStaleExampleDocuments(client));
       exampleDocumentId = job.getExampleDocumentId();
       assertEquals(ExampleDocumentJobResult.Status.Completed, job.getStatus());
       assertNotNull(exampleDocumentId);
