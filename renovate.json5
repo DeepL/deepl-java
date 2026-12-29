@@ -28,32 +28,44 @@
       versioningTemplate: "gradle",
     },
   ],
+  // Each rule below sets `labels` rather than `addLabels`, like the shared preset.
   packageRules: [
     {
-      description: "Build and test-suite tools are not in the published POM, so their updates release nothing",
+      description: "Gradle test suites have no test dependency type, so the test-only tools are scoped by name. They are not in the published POM, so the bot merges any update to them when CI is green",
       matchPackageNames: [
         "org.jacoco:jacoco",
         "com.github.tomakehurst:wiremock-jre8",
         "io.github.littleproxy:littleproxy",
       ],
-      semanticCommitType: "chore",
-    },
-    {
-      description: "Gradle test suites have no test dependency type, so the test-only tools are scoped by name",
-      matchPackageNames: [
-        "org.jacoco:jacoco",
-        "com.github.tomakehurst:wiremock-jre8",
-        "io.github.littleproxy:littleproxy",
-      ],
-      matchUpdateTypes: ["minor", "patch"],
+      matchUpdateTypes: ["major", "replacement", "minor", "patch"],
       automerge: true,
       autoApprove: true,
-      addLabels: ["automerge"],
+      labels: ["renovatebot", "automerge"],
+      minimumReleaseAgeBehaviour: "timestamp-optional",
     },
     {
       description: "WireMock 2.x is the last line that runs on Java 8",
       matchPackageNames: ["com.github.tomakehurst:wiremock-jre8"],
       allowedVersions: "<3",
+    },
+    {
+      description: "Spotless only checks the formatting of the sources and never reaches the published artifact, so the bot merges any update to it when CI is green",
+      matchManagers: ["gradle"],
+      matchDepNames: ["com.diffplug.spotless"],
+      matchUpdateTypes: ["major", "minor", "patch"],
+      automerge: true,
+      autoApprove: true,
+      labels: ["renovatebot", "automerge"],
+      minimumReleaseAgeBehaviour: "timestamp-optional",
+    },
+    {
+      description: "Gradle compiles with --release 8, and CI runs the tests on every supported Java LTS from 8 to 25, so a Gradle major that broke the Java 8 target would fail CI; the bot merges any Gradle update when CI is green",
+      matchManagers: ["custom.regex"],
+      matchDepNames: ["gradle"],
+      matchUpdateTypes: ["major", "minor", "patch"],
+      automerge: true,
+      autoApprove: true,
+      labels: ["renovatebot", "automerge"],
     },
   ],
 }
