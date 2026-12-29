@@ -6,7 +6,7 @@ plugins {
     `java-library`
     `maven-publish`
     signing
-    id("com.diffplug.spotless") version "6.25.0"
+    id("com.diffplug.spotless") version "8.12.0"
     jacoco
     `java-test-fixtures`
 }
