@@ -69,7 +69,7 @@ testing {
             dependencies {
                 implementation(project())
                 // Java 11+, which is why this is not part of offlineTest.
-                implementation("io.github.littleproxy:littleproxy:2.13.0")
+                implementation("io.github.littleproxy:littleproxy:2.13.1")
             }
         }
     }
